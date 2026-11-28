@@ -41,7 +41,7 @@ function manejar_(p) {
     if (p.accion === 'blogleer') return { ok: true, blog: leerBlog_()[p.asig] || null };
     if (p.accion === 'blogguardar') {
       if (!p.blog || !Array.isArray(p.blog.avisos)) return { ok: false, error: 'datos' };
-      const todo = leerBlog_(); todo[p.asig] = { avisos: p.blog.avisos.slice(0, 40), avance: p.blog.avance || null, act: new Date().toISOString() };
+      const todo = leerBlog_(); todo[p.asig] = { avisos: p.blog.avisos.slice(0, 40), avance: p.blog.avance || null, evals: Array.isArray(p.blog.evals) ? p.blog.evals.slice(0, 60) : null, mats: Array.isArray(p.blog.mats) ? p.blog.mats.slice(0, 60) : null, act: new Date().toISOString() };
       guardarBlog_(todo, p.asig); return { ok: true };
     }
     if (p.accion === 'guardar') {
@@ -393,7 +393,8 @@ function blogPublico_(asig) {
   const b = leerBlog_()[asig] || {}, hoy = Utilities.formatDate(new Date(), 'America/Mexico_City', 'yyyy-MM-dd');
   const avisos = (b.avisos || []).filter(a => a.desde <= hoy && a.hasta >= hoy)
     .map(a => ({ id: a.id, titulo: a.titulo, msg: a.msg, enlace: a.enlace, grupos: a.grupos || [], desde: a.desde, hasta: a.hasta }));
-  const r = { ok: true, avisos: avisos, avance: b.avance || null };
+  const mats = Array.isArray(b.mats) ? b.mats.filter(m => !m.oculto).map(m => ({ id: m.id, titulo: m.titulo, desc: m.desc, enlace: m.enlace, tema: m.tema || '', fecha: m.fecha })) : null;
+  const r = { ok: true, avisos: avisos, avance: b.avance || null, evals: Array.isArray(b.evals) ? b.evals : null, mats: mats };
   try { c.put(k, JSON.stringify(r), 60); } catch (e) {}
   return r;
 }

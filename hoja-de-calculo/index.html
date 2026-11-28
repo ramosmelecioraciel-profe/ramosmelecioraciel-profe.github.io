@@ -65,6 +65,21 @@ article li{margin:.2em 0}
 .cover{margin:16px 0;border:1px solid var(--line);border-radius:6px;display:block;max-width:100%;height:auto}
 .note{font-size:15px;background:var(--blue-soft);border-radius:6px;padding:10px 14px;margin:12px 0;max-width:66ch}
 .math{font-family:var(--f-mono);font-size:.92em;white-space:nowrap}
+#mats-prof.vacio{display:none!important}
+.mats-l{display:grid;gap:10px;margin-top:8px}
+.mat-i{border:1.5px solid #d8dde8;border-radius:12px;padding:10px 12px}
+.mat-i p{margin:4px 0 8px}.mat-f{font-size:.8em;font-weight:700;color:#6b7394}
+
+#vprof{position:sticky;top:0;z-index:50;background:#1e2a6e;color:#fff;font-weight:700;font-size:.9em;text-align:center;padding:8px 10px}
+#avisos-prof{display:grid;gap:10px;margin:14px 0 16px;color:#1d2340}
+.aviso{border:2px solid #f5b301;background:#fff8e1;border-radius:14px;padding:12px 14px;transition:opacity .3s,transform .3s}
+.aviso.av-fin{opacity:0;transform:scale(.97)}
+.av-h{font-size:.78em;font-weight:800;letter-spacing:.04em;color:#9a6700;text-transform:uppercase}
+.av-t{display:block;font-size:1.12em;margin:3px 0 2px}
+.aviso p{margin:4px 0 8px}
+.av-b{display:flex;flex-wrap:wrap;gap:8px}
+.aviso .btn{background:#1e2a6e;color:#fff;border-color:#1e2a6e}.aviso .btn.ghost{background:#fff;color:#1e2a6e}
+
 .reto{border:1.5px dashed var(--line);border-radius:6px;padding:12px 16px;margin:14px 0}
 .reto summary{cursor:pointer;font-weight:700;color:var(--blue)}
 .reto ol{margin-top:8px}
@@ -289,6 +304,7 @@ header .tile{border:2px solid rgba(255,255,255,.28)}
     <div class="who"><span>Docente: <b>Raciel Ramos Melecio</b></span><span>Asignatura: <b>Hoja de Cálculo Aplicada</b></span></div>
     <div class="fbar" role="img" aria-label="Barra de fórmulas con la fórmula igual promedio de B2 a B6"><span class="ref">D7</span><span class="fx">fx</span><span class="f">=PROMEDIO(B2:B6)</span></div>
   </div>
+  <div id="avisos-prof" hidden></div>
   <nav class="tiles" aria-label="Temas de la guía">
     <a class="tile" data-pf="3" href="#celdas"><span class="sym">A1</span><span><span class="tn">Guía 1</span><span class="tt">Celdas y rangos</span></span></a>
     <a class="tile" data-pf="1" href="#formulas"><span class="sym">=B2*C2</span><span><span class="tn">Guía 2</span><span class="tt">Fórmulas</span></span></a>
@@ -315,8 +331,14 @@ header .tile{border:2px solid rgba(255,255,255,.28)}
 <p class="whoami" id="whoami" hidden>Entraste como <b id="whoami-n"></b> · <button type="button" id="whoami-x">No soy yo</button></p>
 <div class="wrap cols">
 <main>
-  <nav class="tabs" id="tabs" role="tablist" aria-label="Secciones"><button type="button" role="tab" class="tab" id="tab-guia" data-tab="guia" aria-selected="false">Guía</button><button type="button" role="tab" class="tab" id="tab-practicas" data-tab="practicas" aria-selected="false">Prácticas</button><button type="button" role="tab" class="tab" id="tab-autoeval" data-tab="autoeval" aria-selected="false">Autoevaluación</button><button type="button" role="tab" class="tab" id="tab-fechas" data-tab="fechas" aria-selected="false">Fechas</button></nav>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Secciones"><button type="button" role="tab" class="tab" id="tab-guia" data-tab="guia" aria-selected="false">Guía</button><button type="button" role="tab" class="tab" id="tab-practicas" data-tab="practicas" aria-selected="false">Prácticas</button><button type="button" role="tab" class="tab" id="tab-materiales" data-tab="materiales" aria-selected="false" hidden>Materiales</button><button type="button" role="tab" class="tab" id="tab-autoeval" data-tab="autoeval" aria-selected="false">Autoevaluación</button><button type="button" role="tab" class="tab" id="tab-fechas" data-tab="fechas" aria-selected="false">Fechas</button></nav>
   <div class="feed">
+  <article id="mats-prof" data-k="material" class="vacio">
+    <div class="meta"><span class="tag">materiales</span><span class="tag">del profesor</span></div>
+    <h2>Materiales que comparte el profesor</h2>
+    <div class="mats-l"></div>
+  </article>
+
   <article id="avisos" data-k="evaluacion" class="pinned">
     <div class="meta"><span class="tag">fijo</span><span class="tag">avisos por correo</span></div>
     <h2><a href="#avisos">Recibe recordatorios por correo</a></h2>
@@ -516,6 +538,65 @@ header .tile{border:2px solid rgba(255,255,255,.28)}
 <footer><div class="wrap">Hoja de Cálculo Aplicada · Preparatoria Oficial Núm. 252 · Prof. Raciel Ramos Melecio · <a href="../" style="color:inherit">Todas mis asignaturas</a></div></footer>
 
 <script>
+// AVISOS, TEMAS, FECHAS Y MATERIALES publicados por el profesor desde su app de Seguimiento
+(function(){
+  const ASIG='HC';
+  // ?vista=profe: el profesor revisa el blog sin registrarse ni dejar registros
+  const PREV=new URLSearchParams(location.search).get('vista')==='profe';
+  window.VISTA_PROFE=PREV;
+  if(PREV){
+    const LOG='script.google.com/macros/s/AKfycbwHq';
+    const f0=window.fetch.bind(window); window.fetch=(u,o)=>String(u).includes(LOG)?Promise.resolve(new Response('')):f0(u,o);
+    if(navigator.sendBeacon){const b0=navigator.sendBeacon.bind(navigator); navigator.sendBeacon=(u,d)=>String(u).includes(LOG)?true:b0(u,d);}
+    const bar=()=>{if(document.getElementById('vprof'))return;const d=document.createElement('div');d.id='vprof';d.textContent='👁 Vista del profesor: ves todos los avisos vigentes; aquí no se registra nada.';document.body.prepend(d);};
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bar);else bar();
+  }
+  const SEG='https://script.google.com/macros/s/AKfycbwpaY6ndhw89QL0dPuYBpIy--TbQ8U3B5TGFP6oGA7W4cfXP_XYBMuJPhAqFnZGdW2wFg/exec';   // Hoja de Seguimiento del profesor (solo da lo público)
+  let pr=null;
+  window.blogPub=()=>pr||(pr=Promise.race([
+    fetch(SEG+'?accion=blog&asig='+ASIG,{cache:'no-store'}).then(r=>r.json()),
+    new Promise((_,no)=>setTimeout(()=>no('tiempo'),6000))]).catch(()=>null));
+  window.cargarAvance=()=>blogPub().then(d=>d&&d.ok&&d.avance?d.avance:fetch('avance.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({})));
+  window.cargarEvals=()=>blogPub().then(d=>d&&d.ok&&Array.isArray(d.evals)?d.evals:fetch('evaluaciones.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]));
+  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', KEY='alumno_pm252';
+  const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const yo=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){return null;}};
+  const leidos=()=>{try{return JSON.parse(localStorage.getItem('avisos_ok_'+ASIG)||'[]');}catch(e){return [];}};
+  const gn=t=>String(t||'').replace(/\D/g,'');
+  function enviar(accion,det){const a=yo();if(!a||PREV)return;const b=new URLSearchParams({tipo:'acceso',nombre:a.nombre,grupo:a.grupo,asignatura:ASIG,accion,detalle:det});
+    try{if(navigator.sendBeacon&&navigator.sendBeacon(URL,b))return;}catch(e){} fetch(URL,{method:'POST',mode:'no-cors',body:b,keepalive:true}).catch(()=>{});}
+  const btnEnlace=(u,txt)=>{const arch=/archivos\//.test(u||'');return '<a class="btn" href="'+esc(u)+'"'+(arch?' download':(/^https?:/.test(u)?' target="_blank" rel="noopener"':''))+'>'+(txt||(arch?'⬇️ Descargar':'Abrir'))+'</a>';};
+  function avisos(d){
+    const box=document.getElementById('avisos-prof'); if(!box) return;
+    if(!d||!d.ok){box.hidden=true;return;}
+    const a=PREV?null:yo(), g=a?gn(a.grupo):'', ok=PREV?[]:leidos();
+    const L=(d.avisos||[]).filter(x=>!ok.includes(x.id)&&(!x.grupos||!x.grupos.length||!g||x.grupos.some(y=>gn(y)===g)));
+    box.hidden=!L.length;
+    box.innerHTML=L.map(x=>'<div class="aviso" data-id="'+esc(x.id)+'"><div class="av-h">📢 Aviso del profesor'+(PREV?' · '+(x.grupos&&x.grupos.length?'grupos '+x.grupos.map(esc).join(', '):'todos los grupos')+' · hasta el '+esc(x.hasta.split('-').reverse().slice(0,2).join('/')):'')+'</div><b class="av-t">'+esc(x.titulo)+'</b>'+(x.msg?'<p>'+esc(x.msg).replace(/\n/g,'<br>')+'</p>':'')+
+      '<div class="av-b">'+(x.enlace?btnEnlace(x.enlace):'')+'<button type="button" class="btn ghost av-ok">✔ Enterado</button></div></div>').join('');
+    if(PREV){ if(!L.length){box.hidden=false;box.innerHTML='<div class="aviso"><div class="av-h">👁 Vista del profesor</div><p>No hay avisos visibles hoy. Los avisos “Programados” aparecen aquí a partir de su fecha.</p></div>';} box.querySelectorAll('.av-ok').forEach(b=>b.addEventListener('click',()=>alert('Vista del profesor: aquí el botón no registra nada.'))); return; }
+    box.querySelectorAll('.av-ok').forEach(b=>b.addEventListener('click',()=>{const el=b.closest('.aviso'),id=el.dataset.id,t=el.querySelector('.av-t').textContent;
+      enviar('Enterado aviso',id+' · '+t); const k=leidos(); k.push(id); try{localStorage.setItem('avisos_ok_'+ASIG,JSON.stringify(k.slice(-60)));}catch(e){}
+      el.classList.add('av-fin'); setTimeout(()=>{el.remove(); if(!box.querySelector('.aviso')) box.hidden=true;},350);}));
+  }
+  function materiales(d){
+    const art=document.getElementById('mats-prof'); if(!art) return;
+    const L=d&&d.ok&&Array.isArray(d.mats)?d.mats:[];
+    art.classList.toggle('vacio',!L.length);
+    const box=art.querySelector('.mats-l'); if(!box) return;
+    box.innerHTML=L.map(m=>'<div class="mat-i"><div class="mat-f">'+esc((m.fecha||'').split('-').reverse().join('/'))+(m.tema?' · '+esc(m.tema):'')+'</div><b>'+esc(m.titulo)+'</b>'+(m.desc?'<p>'+esc(m.desc).replace(/\n/g,'<br>')+'</p>':'')+
+      (m.enlace?'<div class="av-b">'+btnEnlace(m.enlace)+'</div>':'')+'</div>').join('');
+    box.querySelectorAll('.mat-i a').forEach(a=>a.addEventListener('click',()=>{ if(!/archivos\//.test(a.getAttribute('href'))) enviar('Abrió archivo',a.closest('.mat-i').querySelector('b').textContent); }));
+    const tb=document.getElementById('tab-materiales'); if(tb) tb.hidden=![...document.querySelectorAll('.feed > article')].some(x=>x.dataset.tab==='materiales'&&!x.classList.contains('vacio'));
+  }
+  function pintar(){ blogPub().then(d=>{avisos(d);materiales(d);}); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',pintar); else pintar();
+  // si el alumno se registra después de entrar, se vuelven a filtrar por su grupo
+  window.addEventListener('storage',e=>{if(e.key===KEY)pintar();});
+  document.addEventListener('submit',e=>{if(e.target&&e.target.id==='who-form')setTimeout(pintar,50);},true);
+})();
+</script>
+<script>
 (function(){
   // Filtros
   const chips=[...document.querySelectorAll('.chip')], posts=[...document.querySelectorAll('article')];
@@ -553,7 +634,7 @@ header .tile{border:2px solid rgba(255,255,255,.28)}
     const prox=evs.find(e=>(e.f||e.d)>=h);
     next.innerHTML='<p class="lbl">Próxima evaluación</p>'+(prox?`<strong>${esc(prox.titulo)}</strong><p class="ev-none" style="margin:.2em 0">${rango(prox)}</p><span class="when">${estado(prox,h).t}</span> · <a href="#evaluaciones">Ver todas</a>`:'<p class="ev-none">No hay evaluaciones próximas.</p>');
   }
-  fetch('evaluaciones.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(pintar).catch(()=>{});
+  cargarEvals().then(pintar).catch(()=>{});
 })();
 </script>
 
@@ -601,6 +682,7 @@ header .tile{border:2px solid rgba(255,255,255,.28)}
     if(ya!==hoy){ enviar('Entró al blog',location.hash.replace('#','')); try{sessionStorage.setItem(k,hoy);}catch(e){} }
   }
   function mostrar(){
+    if(window.VISTA_PROFE){ gate.hidden=true; document.body.classList.remove('gated'); who.hidden=true; return; }
     if(yo){ gate.hidden=true; document.body.classList.remove('gated'); who.hidden=false; whoN.textContent=yo.nombre+' ('+yo.grupo+')'; entrada(); }
     else { gate.hidden=false; document.body.classList.add('gated'); who.hidden=true; setTimeout(()=>document.getElementById('who-nombre').focus(),50); }
   }
@@ -699,7 +781,7 @@ header .tile{border:2px solid rgba(255,255,255,.28)}
   function porHash(){ const m=location.hash.match(/^#auto-(\w+)$/); if(m&&estado[m[1]]==='abierto'){ const all=document.getElementById('f-all'); if(all) all.click(); abrir(m[1],true); } }
   window.addEventListener('hashchange',porHash);
   chips.forEach(c=>{c.disabled=true;});
-  fetch('avance.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({})).then(aplicar);
+  cargarAvance().then(aplicar);
 })();
 </script>
 
@@ -762,8 +844,8 @@ header .tile{border:2px solid rgba(255,255,255,.28)}
   marcar(); pintar(); proximos();
   // Se suman evaluaciones y temas de esta materia
   Promise.all([
-    fetch('evaluaciones.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]),
-    fetch('avance.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}))
+    cargarEvals(),
+    cargarAvance()
   ]).then(([evs,av])=>{
     (evs||[]).forEach(e=>{ if(e&&e.fecha) ev.push({a:e.fecha,b:e.fin||null,t:'eval',x:e.titulo}); });
     const nombres={pf1:'PF1 Lógica matemática',pf2:'PF2 Conteo',pf3:'PF3 Naturales y enteros',pf4:'PF4 Fracciones y porcentajes',pf5:'PF5 Potencias y raíces',pf6:'PF6 La medición',pf7:'PF7 Operaciones combinadas'};
@@ -776,7 +858,7 @@ header .tile{border:2px solid rgba(255,255,255,.28)}
 
 <script>
 (function(){
-  const MAP={"guia": "guia", "practica": "practicas", "autoeval": "autoeval", "evaluacion": "fechas", "calendario": "fechas", "aviso": "guia"}, INTRO={"guia": "Conceptos, fórmulas y funciones con ejemplos. Cada guía tiene su autoevaluación al final.", "practicas": "Ejercicios para hacer en papel, con sus respuestas.", "autoeval": "Contesta 5 preguntas del tema que acabamos de ver. Se abren conforme avanzamos en clase.", "fechas": "Días sin clases, fechas de evaluación y registro para recibir recordatorios por correo."};
+  const MAP={"material": "materiales", "guia": "guia", "practica": "practicas", "autoeval": "autoeval", "evaluacion": "fechas", "calendario": "fechas", "aviso": "guia"}, INTRO={"materiales": "Archivos y enlaces que comparte el profesor: hojas de práctica, ejemplos y más.", "guia": "Conceptos, fórmulas y funciones con ejemplos. Cada guía tiene su autoevaluación al final.", "practicas": "Ejercicios para hacer en papel, con sus respuestas.", "autoeval": "Contesta 5 preguntas del tema que acabamos de ver. Se abren conforme avanzamos en clase.", "fechas": "Días sin clases, fechas de evaluación y registro para recibir recordatorios por correo."};
   const tabs=[...document.querySelectorAll('.tab')], feed=document.querySelector('.feed');
   const arts=[...feed.querySelectorAll(':scope > article')];
   arts.forEach(a=>{ a.dataset.tab=MAP[a.dataset.k]||tabs[0].dataset.tab; });
