@@ -35,7 +35,17 @@ function manejar_(p) {
   lock.waitLock(20000);
   try {
     const cur = leer_();
-    if (p.accion === 'cargar') return { ok: true, datos: cur.datos, rev: cur.rev };
+    if (p.accion === 'cargar') { try { respaldoDiario_(); } catch (e) {} return { ok: true, datos: cur.datos, rev: cur.rev }; }
+    if (p.accion === 'respaldos') return { ok: true, lista: listaRespaldos_() };
+    if (p.accion === 'restaurar') {
+      const b = leerRespaldo_(String(p.id || ''));
+      if (!b) return { ok: false, error: 'norespaldo' };
+      respaldar_('Antes de restaurar');
+      const rev = cur.rev + 1;
+      escribir_(b, rev);
+      return { ok: true, datos: b, rev: rev };
+    }
+    if (p.accion === 'respaldar') { respaldar_('Manual'); return { ok: true, lista: listaRespaldos_() }; }
     if (p.accion === 'insignias') return insignias_(p.asignatura);
     if (p.accion === 'participacion') return participacion_(p.asignatura);
     if (p.accion === 'blogleer') return { ok: true, blog: leerBlog_()[p.asig] || null };
@@ -177,6 +187,7 @@ function onOpen() {
 }
 
 function actualizarHojas() {
+  try { respaldoDiario_(); } catch (e) { console.error('Respaldo: ' + e); }
   const d = leer_().datos;
   if (!d || !Array.isArray(d.grupos)) return;
   const ss = SpreadsheetApp.getActive();
@@ -397,4 +408,53 @@ function blogPublico_(asig) {
   const r = { ok: true, avisos: avisos, avance: b.avance || null, evals: Array.isArray(b.evals) ? b.evals : null, mats: mats };
   try { c.put(k, JSON.stringify(r), 60); } catch (e) {}
   return r;
+}
+
+/* ---------- Respaldos automáticos (uno diario, se guardan los últimos 30) ---------- */
+const HOJA_RESP = '_respaldos';
+function hojaResp_() {
+  const ss = SpreadsheetApp.getActive();
+  let h = ss.getSheetByName(HOJA_RESP);
+  if (!h) { h = ss.insertSheet(HOJA_RESP); h.hideSheet(); }
+  return h;
+}
+function hoyMx_() { return Utilities.formatDate(new Date(), 'America/Mexico_City', 'yyyy-MM-dd'); }
+function respaldoDiario_() {
+  const pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('ULT_RESPALDO') === hoyMx_()) return;
+  if (respaldar_('Diario')) pr.setProperty('ULT_RESPALDO', hoyMx_());
+}
+function respaldar_(motivo) {
+  const h0 = hojaDatos_(), n = h0.getLastRow();
+  if (!n) return false;
+  const v = h0.getRange(1, 1, n, 2).getValues();
+  const txt = v.map(r => String(r[0]).replace(/^~/, '')).join('');
+  if (!txt) return false;
+  let ng = 0, na = 0;
+  try { const d = JSON.parse(txt); ng = (d.grupos || []).length; (d.grupos || []).forEach(g => na += (g.alumnos || []).length); } catch (e) {}
+  const fila = ["'" + Utilities.formatDate(new Date(), 'America/Mexico_City', 'yyyy-MM-dd HH:mm:ss'), motivo, Number(v[0][1]) || 0, ng, na];
+  for (let i = 0; i < txt.length; i += TROZO) fila.push('~' + txt.slice(i, i + TROZO));
+  const h = hojaResp_();
+  h.insertRowBefore(1);
+  h.getRange(1, 1, 1, fila.length).setValues([fila]);
+  const total = h.getLastRow();
+  if (total > 40) h.deleteRows(41, total - 40);   // los 40 más recientes (30 diarios + manuales)
+  return true;
+}
+function listaRespaldos_() {
+  const h = hojaResp_(), n = h.getLastRow();
+  if (!n) return [];
+  return h.getRange(1, 1, n, 5).getValues().map(r => ({ id: String(r[0]), motivo: String(r[1]), rev: r[2], grupos: r[3], alumnos: r[4] }));
+}
+function leerRespaldo_(id) {
+  const h = hojaResp_(), n = h.getLastRow();
+  if (!n) return null;
+  const col = h.getRange(1, 1, n, 1).getValues();
+  for (let i = 0; i < n; i++) {
+    if (String(col[i][0]) !== id) continue;
+    const w = h.getLastColumn(), row = h.getRange(i + 1, 6, 1, Math.max(1, w - 5)).getValues()[0];
+    const txt = row.map(c => String(c).replace(/^~/, '')).join('');
+    try { return JSON.parse(txt); } catch (e) { return null; }
+  }
+  return null;
 }

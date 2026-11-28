@@ -114,6 +114,14 @@ details{background:var(--card);border:1px solid var(--line);border-radius:12px;p
 summary{font-weight:800;cursor:pointer}
 .empty-st{text-align:center;padding:30px 10px;color:var(--ink2)}
 .hidden{display:none!important}
+body.locked main,body.locked header.top,body.locked #mnav{visibility:hidden}
+#lockov{position:fixed;inset:0;z-index:100;background:var(--board);display:grid;place-items:center;padding:20px}
+.lockc{background:var(--card);border-radius:18px;padding:26px 22px;width:min(360px,100%);text-align:center}
+.ahora{background:var(--card);border:2px solid var(--c);border-left-width:8px;border-radius:14px;padding:12px 14px;margin:6px 0}
+.gcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.graf{width:100%;height:auto;display:block}
+.bar{flex:1;height:12px;background:#eef1f5;border-radius:6px;overflow:hidden;display:block}.bar span{display:block;height:100%;border-radius:6px}
+@media print{#print .pgraf{display:grid;grid-template-columns:1fr 1fr;gap:10px}#print .pgraf .card{border:1px solid #999;border-radius:8px;padding:8px;break-inside:avoid}#print .pgraf h3{font-size:11pt;margin:0 0 4px}#print .bar{display:block;height:10px;background:#eee}#print .bar span{-webkit-print-color-adjust:exact;print-color-adjust:exact}#print .row{display:flex;gap:6px}}
 #mnav{display:none}
 body.nuevo #mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:1.5px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom));justify-content:space-around}
 body.nuevo #mnav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border-radius:12px;text-decoration:none;color:var(--ink2);font-size:12px;font-weight:800}
@@ -534,9 +542,9 @@ function aplicarUi(){
 function marcarNav(){const m=$('#mnav');if(!m)return;const r=ruta()[0]||'';
   const k=r==='g'||r==='a'||r==='nuevo'||r==='grupos'?'grupos':r==='blog'?'blog':r==='reportes'?'reportes':r==='ajustes'?'x':'';
   m.querySelectorAll('a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.m===k));}
-const SUB={conducta:[['inc','Incidencias'],['notas','Observaciones']],blogg:[['blog','Participación'],['insignias','Insignias → extra']],alumnos:[['alumnos','Lista y fichas'],['grupo','Configuración del grupo']]};
+const SUB={califs:[['calif','Concentrado'],['avance','📈 Avance del grupo']],conducta:[['inc','Incidencias'],['notas','Observaciones']],blogg:[['blog','Participación'],['insignias','Insignias → extra']],alumnos:[['alumnos','Lista y fichas'],['grupo','Configuración del grupo']]};
 function tabsNuevo(g,t){
-  const P=[['lista','Asistencia',['lista']],['calif','Calificaciones',['calif']],['inc','Conducta',['inc','notas'],'conducta'],['blog','Blog',['blog','insignias'],'blogg'],['alumnos','Alumnos',['alumnos','grupo'],'alumnos']];
+  const P=[['lista','Asistencia',['lista']],['calif','Calificaciones',['calif','avance'],'califs'],['inc','Conducta',['inc','notas'],'conducta'],['blog','Blog',['blog','insignias'],'blogg'],['alumnos','Alumnos',['alumnos','grupo'],'alumnos']];
   const act=P.find(x=>x[2].includes(t))||P[0];
   let h='<nav class="tabs" aria-label="Secciones del grupo">'+P.map(x=>'<a class="tab" href="#g/'+g.id+'/'+x[0]+'"'+(x===act?' aria-current="page"':'')+'>'+x[1]+'</a>').join('')+'</nav>';
   if(act[3])h+='<nav class="subtabs" aria-label="'+act[1]+'">'+SUB[act[3]].map(x=>'<a href="#g/'+g.id+'/'+x[0]+'"'+(x[0]===t?' aria-current="page"':'')+'>'+x[1]+'</a>').join('')+'</nav>';
@@ -546,6 +554,7 @@ function vHoy(){
   titulo('',false);
   const d=new Date(),dias=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],mes=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   let h='<h2 style="margin-top:4px">Hoy · '+dias[d.getDay()]+' '+d.getDate()+' de '+mes[d.getMonth()]+'</h2>';
+  if(S.grupos.length)h+=bloqueHoy();
   if(!C.url)h+='<div class="card" style="background:var(--warn)"><b>Tus datos se guardan solo en este equipo.</b> <a href="#ajustes">Conecta tu Hoja de Google</a>.</div>';
   if(!S.grupos.length){app.innerHTML=h+'<div class="card empty-st"><p><b>Todavía no tienes grupos.</b></p><a class="btn" href="#nuevo">Crear mi primer grupo</a></div>';return;}
   const orden=[...S.grupos].sort((a,b)=>(a.nombre).localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
@@ -598,8 +607,170 @@ function vReportes(){
   $('#rp-ins').onclick=()=>{location.hash='g/'+g.id+'/insignias';};
   $('#rp-res').onclick=()=>{location.hash='ajustes';};
 }
+/* --- 🔒 bloqueo con PIN o huella (por equipo) --- */
+const LOCKK='seg_rrm_lock';
+const lockCfg=()=>{try{return JSON.parse(localStorage.getItem(LOCKK)||'null');}catch(e){return null;}};
+const lockSet=o=>{try{if(o)localStorage.setItem(LOCKK,JSON.stringify(o));else localStorage.removeItem(LOCKK);}catch(e){}};
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function hashPin(pin,sal){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sal+'|'+pin));return b64(d);}
+let bloqueado=false,ultAct=Date.now(),ocultoDesde=0;
+function bloquear(){
+  const L=lockCfg();if(!L||!L.on||bloqueado)return;bloqueado=true;document.body.classList.add('locked');
+  let o=$('#lockov');if(!o){o=document.createElement('div');o.id='lockov';document.body.appendChild(o);}
+  o.innerHTML='<div class="lockc"><div style="font-size:42px">🔒</div><h2 style="margin:6px 0 2px">Seguimiento bloqueado</h2><p class="muted" style="margin:0 0 14px">'+esc((S.perfil&&S.perfil.docente)||'')+'</p>'+
+    '<form id="lk-f"><input class="in" id="lk-p" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Tu PIN" aria-label="PIN" style="text-align:center;font-size:24px;letter-spacing:8px"><p id="lk-e" class="muted" style="color:#b91c1c;min-height:20px;margin:6px 0"></p><button class="btn" style="width:100%">Desbloquear</button></form>'+
+    (L.cred?'<button class="btn sec" id="lk-h" style="width:100%;margin-top:8px">👆 Usar huella o rostro</button>':'')+
+    '<p style="margin:14px 0 0"><a href="#" id="lk-olv" style="font-size:14px">Olvidé mi PIN</a></p></div>';
+  const ok=()=>{bloqueado=false;ultAct=Date.now();document.body.classList.remove('locked');o.remove();};
+  $('#lk-f').onsubmit=async e=>{e.preventDefault();const v=$('#lk-p').value.trim();if(!v)return;
+    if(await hashPin(v,L.sal)===L.h)ok();else{$('#lk-e').textContent='PIN incorrecto';$('#lk-p').value='';$('#lk-p').focus();}};
+  if($('#lk-h'))$('#lk-h').onclick=async()=>{try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unb64(L.cred)}],userVerification:'required',timeout:60000}});ok();}catch(e){$('#lk-e').textContent='No se pudo verificar; usa tu PIN';}};
+  $('#lk-olv').onclick=e=>{e.preventDefault();
+    if(C.clave){const c=prompt('Escribe la clave de tu Hoja de Google (la de ⚙) para quitar el bloqueo:');if(c==null)return;
+      if(c===C.clave){lockSet(null);ok();toast('Bloqueo quitado; vuelve a crearlo en ⚙');location.hash='ajustes';}else $('#lk-e').textContent='Esa no es la clave';}
+    else alert('Como esta app no está conectada a tu Hoja de Google, no hay forma de recuperar el PIN sin borrar los datos de este equipo. Si los borras, se pierden los que no estén respaldados.');};
+  setTimeout(()=>{const p=$('#lk-p');if(p&&!L.cred)p.focus();if(L.cred&&$('#lk-h')&&L.auto!==false)$('#lk-h').click();},150);
+}
+function iniciarBloqueo(){
+  ['pointerdown','keydown','scroll','touchstart'].forEach(ev=>window.addEventListener(ev,()=>{ultAct=Date.now();},{passive:true}));
+  document.addEventListener('visibilitychange',()=>{const L=lockCfg();if(!L||!L.on)return;
+    if(document.hidden)ocultoDesde=Date.now();else if(ocultoDesde&&Date.now()-ocultoDesde>L.min*60000)bloquear();});
+  setInterval(()=>{const L=lockCfg();if(L&&L.on&&!bloqueado&&Date.now()-ultAct>L.min*60000)bloquear();},20000);
+  const L=lockCfg();if(L&&L.on)bloquear();
+}
+function tarjetaBloqueo(){
+  const L=lockCfg(),hayBio=!!(window.PublicKeyCredential&&navigator.credentials);
+  return '<div class="card"><h3 style="margin-top:0">🔒 Bloqueo de la app</h3><p class="muted">Pide un PIN'+(hayBio?' (o tu huella o rostro)':'')+' para abrir la app en este equipo. Protege los datos de tus alumnos si pierdes el celular o dejas la laptop abierta.</p>'+
+    (L&&L.on?'<p><span class="chip ok">Activado</span> Se bloquea después de <select class="in" id="lk-min" style="width:auto;display:inline-block">'+[1,3,5,10,15,30].map(m=>'<option value="'+m+'"'+(m===L.min?' selected':'')+'>'+m+' min</option>').join('')+'</select> sin usarla.</p>'+
+      '<div class="row">'+(hayBio?(L.cred?'<button class="btn sm sec" id="lk-bq">Quitar huella o rostro</button>':'<button class="btn sm" id="lk-b">👆 Activar huella o rostro</button>'):'')+'<button class="btn sm sec" id="lk-c">Cambiar PIN</button><button class="btn sm sec" id="lk-ya">Bloquear ahora</button><button class="btn sm sec" id="lk-off">Quitar bloqueo</button></div>'
+    :'<div class="row"><input class="in" id="lk-n1" type="password" inputmode="numeric" maxlength="8" placeholder="PIN nuevo (4 a 8 números)" style="max-width:220px"><input class="in" id="lk-n2" type="password" inputmode="numeric" maxlength="8" placeholder="Repite el PIN" style="max-width:220px"><button class="btn sm" id="lk-on">Activar bloqueo</button></div>')+'</div>';
+}
+function wireBloqueo(){
+  const L=lockCfg();
+  if($('#lk-on'))$('#lk-on').onclick=async()=>{const a=$('#lk-n1').value.trim(),b=$('#lk-n2').value.trim();
+    if(!/^\d{4,8}$/.test(a)){toast('El PIN debe tener de 4 a 8 números');return;}if(a!==b){toast('Los PIN no coinciden');return;}
+    const sal=b64(crypto.getRandomValues(new Uint8Array(12)));lockSet({on:true,sal,h:await hashPin(a,sal),min:5,cred:null});toast('Bloqueo activado');render();};
+  if(!L)return;
+  if($('#lk-min'))$('#lk-min').onchange=()=>{L.min=+$('#lk-min').value;lockSet(L);toast('Listo');};
+  if($('#lk-ya'))$('#lk-ya').onclick=()=>bloquear();
+  const pidePin=async()=>{const v=prompt('Escribe tu PIN actual:');if(v==null)return false;if(await hashPin(v.trim(),L.sal)!==L.h){toast('PIN incorrecto');return false;}return true;};
+  if($('#lk-off'))$('#lk-off').onclick=async()=>{if(!await pidePin())return;lockSet(null);toast('Bloqueo quitado');render();};
+  if($('#lk-c'))$('#lk-c').onclick=async()=>{if(!await pidePin())return;const n=prompt('PIN nuevo (4 a 8 números):');if(n==null)return;if(!/^\d{4,8}$/.test(n.trim())){toast('El PIN debe tener de 4 a 8 números');return;}
+    L.sal=b64(crypto.getRandomValues(new Uint8Array(12)));L.h=await hashPin(n.trim(),L.sal);lockSet(L);toast('PIN cambiado');};
+  if($('#lk-b'))$('#lk-b').onclick=async()=>{try{
+      const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Seguimiento de alumnos'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'docente',displayName:(S.perfil&&S.perfil.docente)||'Docente'},
+        pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
+      L.cred=b64(c.rawId);lockSet(L);toast('Huella o rostro activado');render();
+    }catch(e){toast('Este equipo no permitió usar huella o rostro; sigue con tu PIN');}};
+  if($('#lk-bq'))$('#lk-bq').onclick=()=>{L.cred=null;lockSet(L);toast('Listo');render();};
+}
+
+/* --- 💾 respaldos diarios en tu Hoja de Google --- */
+function tarjetaRespaldos(){return '<div class="card"><h3 style="margin-top:0">💾 Copias automáticas</h3><p class="muted">Tu Hoja de Google guarda sola una copia diaria de todo (se conservan unas 30). Si algo se borró por error, aquí regresas a como estaba ese día.</p><div class="row"><button class="btn sm" id="rs-ver">Ver copias</button><button class="btn sm sec" id="rs-ya">Hacer una copia ahora</button></div><div id="rs-l" style="margin-top:10px"></div></div>';}
+function wireRespaldos(){
+  const box=$('#rs-l');if(!box)return;
+  const pinta=L=>{if(!L.length){box.innerHTML='<p class="muted">Todavía no hay copias. La primera se hace hoy al abrir la app.</p>';return;}
+    box.innerHTML='<div class="tw"><table><thead><tr><th>Fecha</th><th>Tipo</th><th class="num">Grupos</th><th class="num">Alumnos</th><th></th></tr></thead><tbody>'+L.map(r=>'<tr><td>'+esc(r.id.slice(0,16))+'</td><td>'+esc(r.motivo)+'</td><td class="num">'+r.grupos+'</td><td class="num">'+r.alumnos+'</td><td><button class="btn sm sec" data-rs="'+esc(r.id)+'">Restaurar</button></td></tr>').join('')+'</tbody></table></div>';
+    box.querySelectorAll('[data-rs]').forEach(b=>b.onclick=async()=>{
+      if(!confirm('¿Regresar TODOS tus datos a la copia del '+b.dataset.rs.slice(0,16)+'?\n\nLo que hayas capturado después se reemplaza. Antes se guarda una copia de cómo está ahora, por si te arrepientes.'+(C.dirty?'\n\nOjo: tienes cambios en este equipo que todavía no se suben; también se reemplazan.':'')))return;
+      b.disabled=true;b.textContent='Restaurando…';
+      try{const r=await api({accion:'restaurar',id:b.dataset.rs});if(!r.ok)throw r.error;S=migrar(r.datos);C.rev=r.rev;C.dirty=false;persist();toast('Datos restaurados a la copia del '+b.dataset.rs.slice(0,10));location.hash='';render();}
+      catch(e){toast('No se pudo restaurar ('+(e||'sin conexión')+')');b.disabled=false;b.textContent='Restaurar';}});};
+  const pedir=async(acc)=>{if(!C.url){box.innerHTML='<p class="note">Conecta primero tu Hoja de Google.</p>';return;}box.innerHTML='<p class="muted">Cargando…</p>';
+    try{const r=await api({accion:acc});if(!r.ok){box.innerHTML=r.error==='accion'?'<p class="note">Falta actualizar el código de tu Hoja de Google (pega el nuevo <a href="codigo-hoja-google.txt" target="_blank" rel="noopener">codigo-hoja-google.txt</a> e implementa una nueva versión).</p>':'<p class="note">No se pudo ('+esc(r.error)+').</p>';return;}if(acc==='respaldar')toast('Copia hecha');pinta(r.lista||[]);}
+    catch(e){box.innerHTML='<p class="note">Sin conexión con tu Hoja de Google.</p>';}};
+  $('#rs-ver').onclick=()=>pedir('respaldos');$('#rs-ya').onclick=()=>pedir('respaldar');
+}
+
+/* --- ⏰ horario --- */
+const DIAC=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+function sesionesHoy(){const d=new Date().getDay(),L=[];S.grupos.forEach(g=>(g.horario||[]).forEach(s=>{if(+s.d===d)L.push({g,ini:s.ini,fin:s.fin});}));return L.sort((a,b)=>a.ini.localeCompare(b.ini));}
+function vHorario(){
+  titulo('⏰ Mi horario',true);
+  const orden=[...S.grupos].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
+  let h='<div class="card"><p class="muted" style="margin:0">Agrega a qué hora das clase a cada grupo. Con esto, la pantalla <b>Hoy</b> te pone arriba el grupo que te toca y te avisa si te faltó pasar lista.</p></div>';
+  h+=orden.map(g=>{const L=[...(g.horario||[])].sort((a,b)=>a.d-b.d||a.ini.localeCompare(b.ini));
+    return '<div class="card" style="border-left:6px solid '+matCol(g.materia)+'"><b>'+esc(g.nombre)+' · '+esc(matNom(g.materia))+'</b>'+
+      (L.length?'<div class="chips" style="margin:8px 0">'+L.map(s=>'<span class="chip inf">'+DIAC[s.d]+' '+esc(s.ini)+'–'+esc(s.fin)+' <button type="button" data-hdel="'+g.id+'|'+s.d+'|'+s.ini+'" aria-label="Quitar" style="border:0;background:none;cursor:pointer;font-weight:900">×</button></span>').join('')+'</div>':'<p class="muted" style="margin:6px 0">Sin horario.</p>')+
+      '<div class="row" style="gap:6px"><div class="chips picks" data-hd="'+g.id+'">'+[1,2,3,4,5,6].map(d=>'<button type="button" class="pick" style="--c:#1d3557" data-d="'+d+'">'+DIAC[d]+'</button>').join('')+'</div>'+
+      '<input type="time" class="in" data-hi="'+g.id+'" value="07:00" style="width:auto"><span>a</span><input type="time" class="in" data-hf="'+g.id+'" value="07:50" style="width:auto"><button class="btn sm" data-hadd="'+g.id+'">Agregar</button></div></div>';}).join('');
+  app.innerHTML=h;
+  app.querySelectorAll('.picks .pick').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
+  app.querySelectorAll('[data-hadd]').forEach(b=>b.onclick=()=>{const g=grupo(b.dataset.hadd),ds=[...app.querySelectorAll('[data-hd="'+g.id+'"] .pick.on')].map(x=>+x.dataset.d),i=app.querySelector('[data-hi="'+g.id+'"]').value,f=app.querySelector('[data-hf="'+g.id+'"]').value;
+    if(!ds.length){toast('Elige al menos un día');return;}if(!i||!f||f<=i){toast('Revisa las horas');return;}
+    g.horario=(g.horario||[]).filter(s=>!(ds.includes(+s.d)&&s.ini===i));ds.forEach(d=>g.horario.push({d,ini:i,fin:f}));cambio();toast('Horario guardado');vHorario();});
+  app.querySelectorAll('[data-hdel]').forEach(b=>b.onclick=()=>{const [gid,d,ini]=b.dataset.hdel.split('|'),g=grupo(gid);g.horario=(g.horario||[]).filter(s=>!(String(s.d)===d&&s.ini===ini));cambio();vHorario();});
+}
+function bloqueHoy(){
+  const L=sesionesHoy(),ahora=hm();
+  if(!S.grupos.some(g=>(g.horario||[]).length))return '<div class="card row" style="justify-content:space-between"><span><b>⏰ Agrega tu horario</b><br><span class="muted">Así aquí te aparece el grupo que te toca y si te faltó pasar lista.</span></span><a class="btn sm" href="#horario">Agregar</a></div>';
+  if(!L.length)return '<div class="card"><b>Hoy no tienes clases en tu horario.</b> <a href="#horario" style="font-size:14px">Editar horario</a></div>';
+  const cur=L.find(s=>s.ini<=ahora&&ahora<s.fin),sig=L.find(s=>s.ini>ahora);
+  const falta=L.filter((s,i)=>s.fin<=ahora&&!s.g.asis[hoy()]&&L.findIndex(x=>x.g===s.g)===i);
+  let h='';
+  const tarjeta=(s,et)=>'<div class="ahora" style="--c:'+matCol(s.g.materia)+'"><div class="muted" style="font-weight:800;font-size:13px">'+et+' · '+esc(s.ini)+'–'+esc(s.fin)+'</div><div style="font-size:20px;font-weight:800">'+esc(s.g.nombre)+' · '+esc(matNom(s.g.materia))+'</div><div class="row" style="gap:6px;margin-top:8px"><a class="btn" href="#g/'+s.g.id+'/lista">'+(s.g.asis[hoy()]?'✔ Lista pasada':'✅ Pasar lista')+'</a><a class="btn sec" href="#g/'+s.g.id+'/inc">⚠️ Incidencia</a><a class="btn sec" href="#g/'+s.g.id+'/calif">📝 Calificaciones</a></div></div>';
+  if(cur)h+=tarjeta(cur,'AHORA');else if(sig)h+=tarjeta(sig,'SIGUIENTE');
+  if(falta.length)h+='<div class="note" style="margin-top:8px">⚠️ Te faltó pasar lista en: '+falta.map(s=>'<a href="#g/'+s.g.id+'/lista">'+esc(s.g.nombre)+' ('+esc(s.ini)+')</a>').join(', ')+'</div>';
+  h+='<details style="margin-top:8px"><summary class="muted" style="font-weight:700">Tu día: '+L.length+' clase'+(L.length===1?'':'s')+'</summary><div style="margin-top:6px">'+L.map(s=>'<div class="row" style="gap:8px;padding:4px 0;border-bottom:1px solid var(--line)"><b style="min-width:92px">'+esc(s.ini)+'–'+esc(s.fin)+'</b><span style="flex:1">'+esc(s.g.nombre)+' · '+esc(matCorto(s.g.materia))+'</span>'+(s.g.asis[hoy()]?'<span class="chip ok">Lista ✔</span>':s.fin<=ahora?'<span class="chip">Sin lista</span>':'')+'</div>').join('')+'<p style="margin:6px 0 0"><a href="#horario" style="font-size:14px">Editar horario</a></p></div></details>';
+  return h;
+}
+
+/* --- 📈 avance del grupo (gráficas) --- */
+function barrasSVG(datos,opt){   // datos: [{t,v,c,et}] v en 0..max
+  opt=opt||{};const W=opt.w||420,H=opt.h||170,max=opt.max||Math.max(1,...datos.map(d=>d.v||0)),pad=28,bw=Math.min(48,(W-pad)/Math.max(1,datos.length)-10);
+  let s='<svg viewBox="0 0 '+W+' '+(H+34)+'" class="graf" role="img" aria-label="'+esc(opt.titulo||'Gráfica')+'">';
+  [0,.5,1].forEach(f=>{const y=H-f*(H-16);s+='<line x1="'+pad+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#e5e7eb"/><text x="'+(pad-4)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="#6b7280">'+(opt.pct?Math.round(max*f)+'%':Math.round(max*f*10)/10)+'</text>';});
+  const step=(W-pad)/Math.max(1,datos.length);
+  datos.forEach((d,i)=>{const x=pad+i*step+(step-bw)/2,h=d.v==null?0:(d.v/max)*(H-16),y=H-h;
+    s+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+Math.max(h,d.v?2:0)+'" rx="4" fill="'+(d.c||'#2563eb')+'"/>'+
+      (d.v!=null?'<text x="'+(x+bw/2)+'" y="'+(y-4)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#111827">'+(d.et!=null?d.et:d.v)+'</text>':'')+
+      '<text x="'+(x+bw/2)+'" y="'+(H+16)+'" text-anchor="middle" font-size="11" fill="#374151">'+esc(d.t)+'</text>';});
+  return s+'</svg>';
+}
+function lineaSVG(puntos,opt){   // puntos: [{t,v}] v 0..100
+  opt=opt||{};const W=opt.w||420,H=opt.h||160,pad=34;if(!puntos.length)return '<p class="muted">Sin datos todavía.</p>';
+  const step=puntos.length>1?(W-pad-10)/(puntos.length-1):0,Y=v=>H-(v/100)*(H-14);
+  let s='<svg viewBox="0 0 '+W+' '+(H+30)+'" class="graf" role="img" aria-label="'+esc(opt.titulo||'Gráfica')+'">';
+  [0,50,80,100].forEach(v=>{s+='<line x1="'+pad+'" x2="'+W+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="'+(v===80?'#fca5a5':'#e5e7eb')+'"'+(v===80?' stroke-dasharray="4 3"':'')+'/><text x="'+(pad-4)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" fill="#6b7280">'+v+'%</text>';});
+  s+='<polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="'+puntos.map((p,i)=>(pad+i*step)+','+Y(p.v)).join(' ')+'"/>';
+  puntos.forEach((p,i)=>{s+='<circle cx="'+(pad+i*step)+'" cy="'+Y(p.v)+'" r="3.5" fill="'+(p.v<80?'#dc2626':'#2563eb')+'"><title>'+esc(p.t)+': '+Math.round(p.v)+'%</title></circle>';
+    if(puntos.length<=14||i%Math.ceil(puntos.length/10)===0)s+='<text x="'+(pad+i*step)+'" y="'+(H+16)+'" text-anchor="middle" font-size="10" fill="#374151">'+esc(p.t)+'</text>';});
+  return s+'</svg>';
+}
+function vAvance(g,head){
+  const al=activos(g),P=[...Array(g.parciales)].map((_,i)=>i+1);
+  // asistencia por semana
+  const sem={};Object.keys(g.asis).sort().forEach(f=>{const d=new Date(f+'T12:00:00'),l=new Date(d);l.setDate(d.getDate()-((d.getDay()+6)%7));const k=l.toISOString().slice(0,10);
+    const m=g.asis[f].m;al.forEach(a=>{const c=m[a.id];if(!c)return;const o=sem[k]||(sem[k]={A:0,t:0});o.t++;if(c==='A')o.A++;});});
+  const ptsA=Object.keys(sem).sort().map(k=>({t:+k.slice(8)+'/'+ +k.slice(5,7),v:sem[k].t?sem[k].A/sem[k].t*100:0}));
+  // calificaciones por parcial
+  const C2={};P.forEach(p=>{C2[p]=al.map(a=>({a,c:calif(g,a.id,p)}));});
+  const prom=P.map(p=>{const v=C2[p].map(x=>x.c.fin).filter(esNum);return {t:'Parcial '+p,v:v.length?Math.round(v.reduce((s,x)=>s+x,0)/v.length*10)/10:null,c:'#2563eb'};});
+  const apr=P.map(p=>{const v=C2[p].map(x=>x.c.fin).filter(esNum);return {t:'Parcial '+p,v:v.length?Math.round(v.filter(x=>x>=6).length/v.length*100):null,c:'#15803d',et:v.length?Math.round(v.filter(x=>x>=6).length/v.length*100)+'%':null};});
+  let pS=+(sessionStorage.getItem('av_p_'+g.id)||pHoy(g));if(!P.includes(pS))pS=1;
+  const dist=[5,6,7,8,9,10].map(k=>({t:String(k),v:C2[pS].filter(x=>x.c.fin===k).length,c:k<6?'#dc2626':k<8?'#f59e0b':'#15803d'}));
+  // actividades del parcial: % entregado
+  const its=itemsNoExam(g,pS),ent=its.map(a=>{const n=al.filter(x=>!C2[pS].find(y=>y.a===x).c.pend.some(z=>z.id===a.id)).length;return {a,pct:al.length?Math.round(n/al.length*100):0};});
+  // cambios respecto al parcial anterior
+  const cambios=pS>1?al.map(a=>{const x=calif(g,a.id,pS-1).fin,y=C2[pS].find(z=>z.a===a).c.fin;return esNum(x)&&esNum(y)?{a,x,y,d:y-x}:null;}).filter(Boolean):[];
+  const sube=cambios.filter(c=>c.d>=1).sort((a,b)=>b.d-a.d),baja=cambios.filter(c=>c.d<=-1).sort((a,b)=>a.d-b.d);
+  let h=head+'<div class="row" style="margin-bottom:10px"><label class="muted">Parcial para el detalle <select class="in" id="av-p" style="width:auto;display:inline-block">'+P.map(p=>'<option value="'+p+'"'+(p===pS?' selected':'')+'>Parcial '+p+'</option>').join('')+'</select></label><button class="btn sm sec" id="av-print">🖨️ Imprimir / PDF</button></div>';
+  h+='<div class="gcards"><div class="card"><h3 style="margin-top:0">Asistencia por semana</h3><p class="muted" style="margin-top:-6px;font-size:13px">% de asistencias del grupo. La línea roja es el 80%.</p>'+lineaSVG(ptsA,{titulo:'Asistencia por semana'})+'</div>'+
+    '<div class="card"><h3 style="margin-top:0">Promedio del grupo por parcial</h3>'+barrasSVG(prom,{max:10,titulo:'Promedio por parcial'})+'</div>'+
+    '<div class="card"><h3 style="margin-top:0">Alumnos aprobados por parcial</h3>'+barrasSVG(apr,{max:100,pct:true,titulo:'Aprobados por parcial'})+'</div>'+
+    '<div class="card"><h3 style="margin-top:0">Calificaciones del parcial '+pS+'</h3><p class="muted" style="margin-top:-6px;font-size:13px">Cuántos alumnos sacaron cada calificación.</p>'+barrasSVG(dist,{titulo:'Distribución de calificaciones'})+'</div></div>';
+  h+='<div class="card"><h3 style="margin-top:0">Entregas por actividad · parcial '+pS+'</h3>'+(ent.length?ent.map(e=>'<div class="row" style="gap:8px;margin:5px 0;flex-wrap:nowrap"><span style="flex:0 0 42%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(etiq(g,e.a))+'</span><span class="bar"><span style="width:'+e.pct+'%;background:'+(e.pct<70?'#dc2626':e.pct<90?'#f59e0b':'#15803d')+'"></span></span><b style="min-width:42px;text-align:right">'+e.pct+'%</b></div>').join(''):'<p class="muted">Sin actividades en este parcial.</p>')+'</div>';
+  if(pS>1)h+='<div class="gcards"><div class="card"><h3 style="margin-top:0">⬆️ Mejoraron respecto al parcial '+(pS-1)+'</h3>'+(sube.length?sube.map(c=>'<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0"><a href="#a/'+g.id+'/'+c.a.id+'">'+esc(c.a.nombre)+'</a><b style="color:#15803d">'+c.x+' → '+c.y+'</b></div>').join(''):'<p class="muted">Nadie subió un punto o más.</p>')+'</div>'+
+    '<div class="card"><h3 style="margin-top:0">⬇️ Bajaron respecto al parcial '+(pS-1)+'</h3>'+(baja.length?baja.map(c=>'<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0"><a href="#a/'+g.id+'/'+c.a.id+'">'+esc(c.a.nombre)+'</a><b style="color:#dc2626">'+c.x+' → '+c.y+'</b></div>').join(''):'<p class="muted">Nadie bajó un punto o más.</p>')+'</div></div>';
+  app.innerHTML=h;
+  $('#av-p').onchange=()=>{sessionStorage.setItem('av_p_'+g.id,$('#av-p').value);render();};
+  $('#av-print').onclick=()=>{const c=[...app.querySelectorAll('.card')].filter(x=>x.querySelector('h3')).map(x=>x.outerHTML).join('');
+    imprimir(incEnc(g,'Avance del grupo')+'<tr><td><b>Asignatura:</b> '+esc(matNom(g.materia))+'</td><td><b>Parcial del detalle:</b> '+pS+'</td></tr></table><div class="pgraf">'+c+'</div>','Avance_'+archivoSeguro(g.nombre));};
+}
 function render(){
   const r=ruta();estado();marcarNav();
+  if(r[0]==='horario')return vHorario();
   if(r[0]==='reportes')return vReportes();
   if(r[0]==='grupos')return vInicio();
   if(!r[0]&&uiNuevo())return vHoy();
@@ -674,7 +845,7 @@ function vNuevo(base){
 
 function tabsGrupo(g,t){
   if(uiNuevo())return tabsNuevo(g,t);
-  const T=[['lista','Pase de lista'],['calif','Calificaciones'],['alumnos','Alumnos'],['notas','Observaciones'],['inc','Incidencias'],['grupo','Grupo']];
+  const T=[['lista','Pase de lista'],['calif','Calificaciones'],['avance','Avance'],['alumnos','Alumnos'],['notas','Observaciones'],['inc','Incidencias'],['grupo','Grupo']];
   return '<nav class="tabs" aria-label="Secciones del grupo">'+T.map(x=>'<a class="tab" href="#g/'+g.id+'/'+x[0]+'"'+(x[0]===t?' aria-current="page"':'')+'>'+x[1]+'</a>').join('')+'</nav>';
 }
 function vGrupo(g,t){
@@ -684,6 +855,7 @@ function vGrupo(g,t){
     '<div class="row" style="margin:-4px 0 14px"><button class="btn sm" id="h-wa" style="background:#128c4a">📲 Reporte a orientación por WhatsApp</button><select class="in" id="h-wap" style="width:auto;padding:6px 10px" aria-label="Parcial del reporte">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===(t==='calif'&&g.pActual?g.pActual:pHoy(g))?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select></div>';
   setTimeout(()=>{const b=$('#h-wa');if(b)b.onclick=()=>enviarWhatsApp(g,reporteOrientacion(g,+$('#h-wap').value));},0);
   if(t==='calif')return vCalif(g,head);
+  if(t==='avance')return vAvance(g,head);
   if(t==='insignias')return vInsignias(g,head);
   if(t==='blog')return vBlog(g,head);
   if(t==='alumnos')return vAlumnos(g,head);
@@ -1900,11 +2072,12 @@ function vAjustes(){
     '<label class="f" for="s-url">Dirección (termina en /exec)</label><input class="in" id="s-url" value="'+esc(C.url||'')+'" placeholder="https://script.google.com/macros/s/…/exec">'+
     '<label class="f" for="s-cl">Clave</label><input class="in" id="s-cl" type="password" value="'+esc(C.clave||'')+'" autocomplete="off">'+
     '<p class="row" style="margin-top:12px"><button class="btn" id="s-ok">Conectar</button>'+(C.url?'<button class="btn sec" id="s-des">Desconectar este equipo</button>':'')+'</p><p id="s-msg" class="muted"></p></div>';
+  h+=tarjetaBloqueo()+tarjetaRespaldos();
   h+='<div class="card"><h3 style="margin-top:0">Diseño de la app</h3><p class="muted">Elige cómo se acomodan las secciones en este equipo. Tus datos no cambian.</p><div class="row"><button class="btn sm'+(uiNuevo()?'':' sec')+'" id="ui-n">Nuevo: Hoy · Grupos · Blog · Reportes</button><button class="btn sm'+(uiNuevo()?' sec':'')+'" id="ui-c">Anterior</button></div></div>';
   h+='<div class="card"><h3 style="margin-top:0">Respaldo</h3><p class="muted">Descarga una copia completa de todo (grupos, listas, calificaciones y observaciones). Guárdala de vez en cuando.</p><div class="row"><button class="btn sm sec" id="r-dl">Descargar respaldo</button><label class="btn sm sec" for="r-up" style="cursor:pointer">Restaurar respaldo</label><input type="file" id="r-up" accept=".json,application/json" class="hidden"></div></div>';
   h+='<div class="card"><h3 style="margin-top:0">Cerrar sesión en este equipo</h3><p class="muted">Úsalo si compartes esta computadora o celular con otro maestro: borra de este equipo tus grupos, tu conexión y tu formato. En tu Hoja de Google no se borra nada.</p><button class="btn sm danger" id="s-salir">Cerrar sesión y borrar datos de este equipo</button></div>';
   h+='<p class="muted">Los datos de tus alumnos no se guardan en esta página: viven en este equipo y en tu Hoja de Google. Sin la clave nadie puede verlos.</p>';
-  app.innerHTML=h;$('#ui-n').onclick=()=>{setUi('nuevo');location.hash='';};$('#ui-c').onclick=()=>{setUi('clasico');location.hash='';};
+  app.innerHTML=h;wireBloqueo();wireRespaldos();$('#ui-n').onclick=()=>{setUi('nuevo');location.hash='';};$('#ui-c').onclick=()=>{setUi('clasico');location.hash='';};
   const guardaPerfil=()=>{S.perfil={docente:$('#p-doc').value.trim(),escuela:$('#p-esc').value.trim()};if(!S.perfil.escuela)delete S.perfil.escuela;cambio();titulo('Ajustes',true);toast('Datos guardados');};
   $('#p-doc').onchange=guardaPerfil;$('#p-esc').onchange=guardaPerfil;
   $('#s-ok').onclick=async()=>{
@@ -1938,7 +2111,7 @@ const instalada=()=>window.matchMedia('(display-mode: standalone)').matches||nav
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalar=e;if(!location.hash||location.hash==='#')render();});
 window.addEventListener('appinstalled',()=>{instalar=null;toast('¡App instalada!');});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-aplicarUi();render();bajar();
+aplicarUi();iniciarBloqueo();render();bajar();
 setInterval(()=>{if(C.url&&C.dirty&&!ocupado&&!conflicto)subir();},60000);
 })();
 </script>
