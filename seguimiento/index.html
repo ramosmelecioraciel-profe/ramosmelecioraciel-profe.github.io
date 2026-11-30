@@ -646,6 +646,7 @@ function vReportes(){
     '<label class="f" style="margin:0">Parcial<select class="in" id="rp-p">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===pp?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select></label></div></div>';
   const R=[
     ['rp-or','📲','Reporte a orientación','Faltas, actividades pendientes, observaciones e incidencias de cada alumno, listo para WhatsApp.','Enviar'],
+    ['rp-doc','📄','Reporte detallado a orientación (Word)','Resumen del grupo, concentrado por alumno y detalle de quienes requieren seguimiento: faltas con fechas, pendientes, calificaciones, observaciones e incidencias, con espacio para acuerdos y firmas.','Descargar'],
     ['rp-inc','🖨️','Bitácora de incidencias','Tabla con firmas de docente, orientación y subdirección. Se imprime o se guarda en PDF.','Imprimir'],
     ['rp-cal','📊','Calificaciones en tu formato de Excel','Descarga por parcial o los tres parciales, con el logo de tu escuela.','Ir a descargar'],
     ['rp-blog','📢','Participación en el blog','Días que entraron, prácticas, autoevaluaciones e insignias; se imprime o se envía.','Abrir'],
@@ -656,6 +657,7 @@ function vReportes(){
   $('#rp-g').onchange=()=>{sessionStorage.setItem('rep_g',$('#rp-g').value);render();};
   const P=()=>+$('#rp-p').value;
   $('#rp-or').onclick=()=>enviarWhatsApp(g,reporteOrientacion(g,P()));
+  $('#rp-doc').onclick=()=>descargarWordOrientacion(g,P());
   $('#rp-inc').onclick=()=>{const L=incFiltrar(g,{p:String(P())});if(!L.length){toast('Sin incidencias en el parcial '+P());return;}incF={p:String(P()),q:'',tipo:'',est:'',aid:''};imprimir(incBitacoraHtml(g,L),'Bitacora_incidencias_'+archivoSeguro(g.nombre));};
   $('#rp-cal').onclick=()=>{location.hash='g/'+g.id+'/calif';};
   $('#rp-blog').onclick=()=>{partF.p=String(P());location.hash='g/'+g.id+'/blog';};
@@ -929,6 +931,101 @@ function heroGrupo(g){
   const pr=ps.length?(ps.reduce((s,x)=>s+x,0)/ps.length).toFixed(1):'—',sem=w.length?Math.round(w[w.length-1])+'%':'—';
   return '<div class="pn-hg" style="--c:'+matCol(g.materia)+'"><div class="pn-hgk"><small>Alumnos</small><b>'+al.length+'</b></div><div class="pn-hgk"><small>Asistencia semana</small><b>'+sem+'</b></div><div class="pn-hgk"><small>Promedio P'+p+'</small><b>'+pr+'</b></div><div class="pn-hgk"><small>Con alertas</small><b>'+nr+'</b></div><div class="pn-sp">'+sparkSVG(w)+'</div></div>';
 }
+/* --- 📄 reporte detallado a orientación en Word (.docx) --- */
+const wx=t=>String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function wRun(t,o){o=o||{};return '<w:r><w:rPr>'+(o.b?'<w:b/>':'')+(o.i?'<w:i/>':'')+(o.color?'<w:color w:val="'+o.color+'"/>':'')+(o.sz?'<w:sz w:val="'+o.sz+'"/><w:szCs w:val="'+o.sz+'"/>':'')+'</w:rPr><w:t xml:space="preserve">'+wx(t)+'</w:t></w:r>';}
+function wP(runs,o){o=o||{};if(typeof runs==='string'&&!runs.startsWith('<w:r'))runs=wRun(runs,o);
+  return '<w:p><w:pPr>'+(o.style?'<w:pStyle w:val="'+o.style+'"/>':'')+(o.keep?'<w:keepNext/>':'')+'<w:spacing w:before="'+(o.before||0)+'" w:after="'+(o.after!=null?o.after:80)+'"/>'+(o.ind?'<w:ind w:left="'+o.ind+'" w:hanging="200"/>':'')+(o.align?'<w:jc w:val="'+o.align+'"/>':'')+(o.shd?'<w:shd w:val="clear" w:color="auto" w:fill="'+o.shd+'"/>':'')+'</w:pPr>'+runs+'</w:p>';}
+function wCell(cont,w,o){o=o||{};const ps=Array.isArray(cont)?cont:[cont];
+  return '<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+(o.span?'<w:gridSpan w:val="'+o.span+'"/>':'')+(o.fill?'<w:shd w:val="clear" w:color="auto" w:fill="'+o.fill+'"/>':'')+'<w:vAlign w:val="'+(o.v||'top')+'"/></w:tcPr>'+
+    ps.map(x=>x.startsWith('<w:p')?x:wP(wRun(x,{b:o.b,color:o.color,sz:o.sz||18}),{after:0,align:o.align})).join('')+'</w:tc>';}
+function wTable(rows,widths,o){o=o||{};
+  return '<w:tbl><w:tblPr><w:tblW w:w="'+widths.reduce((a,b)=>a+b,0)+'" w:type="dxa"/><w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(k=>'<w:'+k+' w:val="single" w:sz="4" w:space="0" w:color="'+(o.border||'9AA4B2')+'"/>').join('')+'</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>'+
+    '<w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join('')+'</w:tblGrid>'+rows.join('')+'</w:tbl>';}
+const wRow=(cells,hdr)=>'<w:tr>'+(hdr?'<w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>':'<w:trPr><w:cantSplit/></w:trPr>')+cells.join('')+'</w:tr>';
+function situacion(g,x,p,c,ff,pd,ic){const al=alertas(g,x.id),grave=ic.some(o=>o.grav==='grave');
+  if(grave||(esNum(c.fin)&&c.hayExam&&c.fin<6)||ff.length>=4||pd.length>=3||al.length>=2)return ['Requiere atención','FDE2E2','B91C1C'];
+  if(al.length||pd.length||ff.length>=2||ic.length)return ['En seguimiento','FEF3C7','92400E'];
+  return ['Regular','DCFCE7','166534'];}
+function docOrientacion(g,p){
+  const PF=S.perfil||{},al=activos(g),h=hoy(),dias=Object.keys(g.asis).filter(f=>parcialDe(g,f)===p&&f<=h).sort();
+  const per=g.periodos&&g.periodos[p],fl=f=>{const d=new Date(f+'T12:00:00');return d.toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'});};
+  const D=al.map(x=>{const c=calif(g,x.id,p),a=asis(g,x.id,p),ff=dias.filter(f=>g.asis[f].m[x.id]==='F'),rr=dias.filter(f=>g.asis[f].m[x.id]==='R'),jj=dias.filter(f=>g.asis[f].m[x.id]==='J');
+    const td=itemsNoExam(g,p).filter(it=>esTarde(it,x.id)),ob=(g.obs||[]).filter(o=>o.aid===x.id&&o.fecha<=h&&parcialDe(g,o.fecha)===p).sort((u,v)=>u.fecha.localeCompare(v.fecha));
+    const ic=(g.inc||[]).filter(o=>o.aids.includes(x.id)&&o.fecha<=h&&parcialDe(g,o.fecha)===p&&incNeg(o)).sort((u,v)=>u.fecha.localeCompare(v.fecha));
+    const prev=[];for(let q=1;q<p;q++){const cq=calif(g,x.id,q);if(esNum(cq.fin))prev.push('P'+q+': '+cq.fin);}
+    return {x,c,a,ff,rr,jj,pd:c.pend,td,ob,ic,prev,st:situacion(g,x,p,c,ff,c.pend,ic),al:alertas(g,x.id)};});
+  const fins=D.map(d=>d.c.fin).filter(esNum),asisV=D.map(d=>d.a.pct).filter(esNum);
+  const nApr=D.filter(d=>esNum(d.c.fin)&&d.c.fin>=6).length,nRep=D.filter(d=>esNum(d.c.fin)&&d.c.fin<6).length;
+  const nAt=D.filter(d=>d.st[0]==='Requiere atención').length,nSe=D.filter(d=>d.st[0]==='En seguimiento').length,nInc=D.reduce((s,d)=>s+d.ic.length,0);
+  let b='';
+  // encabezado
+  b+=wP(wRun((PF.escuela||'Escuela Preparatoria Oficial Núm. 252').toUpperCase(),{b:1,color:'1D3557',sz:20}),{align:'center',after:20});
+  b+=wP(wRun('Reporte de seguimiento académico para Orientación Educativa',{b:1,sz:32,color:'1E2A6E'}),{align:'center',after:120});
+  const W2=[2400,5220,2400,4380];
+  b+=wTable([
+    wRow([wCell('Docente',W2[0],{b:1,fill:'EEF1F6'}),wCell(PF.docente||'',W2[1]),wCell('Fecha de elaboración',W2[2],{b:1,fill:'EEF1F6'}),wCell(fl(h),W2[3])]),
+    wRow([wCell('Asignatura',W2[0],{b:1,fill:'EEF1F6'}),wCell(matNom(g.materia),W2[1]),wCell('Grupo y semestre',W2[2],{b:1,fill:'EEF1F6'}),wCell(g.nombre+(g.semestre?' · '+g.semestre+'° semestre':''),W2[3])]),
+    wRow([wCell('Periodo',W2[0],{b:1,fill:'EEF1F6'}),wCell('Parcial '+p+(per&&per.ini?' · del '+fl(per.ini)+' al '+fl(per.fin):''),W2[1]),wCell('Clases registradas',W2[2],{b:1,fill:'EEF1F6'}),wCell(dias.length+' días con pase de lista',W2[3])])],W2);
+  // resumen
+  b+=wP(wRun('1. Resumen del grupo',{b:1,sz:24,color:'0F7F7A'}),{before:200,after:80,keep:1});
+  const WR=[2057,2057,2057,2057,2057,2057,2058],R1=['Alumnos','Asistencia promedio','Promedio del parcial','Aprobados','Reprobados','Requieren atención','Incidencias'],
+    R2=[String(al.length),asisV.length?Math.round(asisV.reduce((s,v)=>s+v,0)/asisV.length)+'%':'—',fins.length?(fins.reduce((s,v)=>s+v,0)/fins.length).toFixed(1):'—',String(nApr),String(nRep),String(nAt)+(nSe?' (+'+nSe+' en seguimiento)':''),String(nInc)];
+  b+=wTable([wRow(R1.map((t,i)=>wCell(t,WR[i],{b:1,fill:'1E2A6E',color:'FFFFFF',align:'center',sz:17})),true),wRow(R2.map((t,i)=>wCell(wP(wRun(t,{b:1,sz:26,color:i===4&&nRep||i===5&&nAt?'B91C1C':'111827'}),{after:0,align:'center'}),WR[i])))],WR);
+  b+=wP(wRun('Criterio de situación: “Requiere atención” = calificación reprobatoria, 4 o más faltas, 3 o más actividades sin entregar, incidencia grave o varias alertas. “En seguimiento” = alguna falta, pendiente, incidencia o alerta.',{i:1,sz:16,color:'555555'}),{before:60,after:0});
+  // concentrado
+  b+=wP(wRun('2. Concentrado del grupo',{b:1,sz:24,color:'0F7F7A'}),{before:220,after:80,keep:1});
+  const WC=[480,4200,1050,800,850,1250,1150,1150,900,2570];
+  const hdr=['No.','Alumno','Asistencia','Faltas','Retardos','Act. sin entregar','A destiempo','Calif. P'+p,'Incid.','Situación'];
+  const filas=[wRow(hdr.map((t,i)=>wCell(t,WC[i],{b:1,fill:'1E2A6E',color:'FFFFFF',align:'center',sz:16,v:'center'})),true)];
+  D.forEach((d,i)=>filas.push(wRow([wCell(String(i+1),WC[0],{align:'center'}),wCell(d.x.nombre,WC[1],{b:d.st[0]!=='Regular'}),wCell(d.a.pct==null?'—':Math.round(d.a.pct)+'%',WC[2],{align:'center',color:d.a.pct!=null&&d.a.pct<80?'B91C1C':null}),
+    wCell(String(d.ff.length),WC[3],{align:'center'}),wCell(String(d.rr.length),WC[4],{align:'center'}),wCell(String(d.pd.length),WC[5],{align:'center',color:d.pd.length?'B91C1C':null}),wCell(String(d.td.length),WC[6],{align:'center'}),
+    wCell(esNum(d.c.fin)?String(d.c.fin)+(d.c.hayExam?'':'*'):'—',WC[7],{align:'center',b:1,color:esNum(d.c.fin)&&d.c.fin<6?'B91C1C':null}),wCell(String(d.ic.length),WC[8],{align:'center'}),wCell(d.st[0],WC[9],{fill:d.st[1],color:d.st[2],b:1,align:'center'})])));
+  b+=wTable(filas,WC);
+  if(D.some(d=>esNum(d.c.fin)&&!d.c.hayExam))b+=wP(wRun('* Calificación preliminar: todavía no se registra el examen del parcial.',{i:1,sz:16,color:'555555'}),{before:40,after:0});
+  // detalle
+  const S2=D.filter(d=>d.st[0]!=='Regular').sort((u,v)=>(u.st[0]==='Requiere atención'?0:1)-(v.st[0]==='Requiere atención'?0:1)||nombreCmp(u.x,v.x));
+  b+=wP(wRun('3. Detalle de alumnos que requieren seguimiento',{b:1,sz:24,color:'0F7F7A'}),{before:240,after:60,keep:1});
+  if(!S2.length)b+=wP('Ningún alumno requiere seguimiento en este parcial.');
+  const li=(et,txt)=>wP(wRun(et+': ',{b:1,sz:19})+wRun(txt,{sz:19}),{ind:360,after:40});
+  S2.forEach((d,i)=>{
+    b+=wP(wRun((i+1)+'. '+d.x.nombre,{b:1,sz:22,color:'1E2A6E'})+wRun('   '+d.st[0],{b:1,sz:18,color:d.st[2]}),{before:160,after:60,keep:1,shd:'F3F6FA'});
+    b+=li('Asistencia',(d.a.pct==null?'sin registro':Math.round(d.a.pct)+'%')+' · '+d.ff.length+' falta'+(d.ff.length===1?'':'s')+(d.ff.length?' ('+d.ff.map(fcorta).join(', ')+')':'')+' · '+d.rr.length+' retardo'+(d.rr.length===1?'':'s')+(d.rr.length?' ('+d.rr.map(fcorta).join(', ')+')':'')+(d.jj.length?' · '+d.jj.length+' justificada'+(d.jj.length===1?'':'s'):''));
+    b+=li('Calificación','Parcial '+p+': '+(esNum(d.c.fin)?d.c.fin+(d.c.hayExam?'':' (preliminar, sin examen)'):'sin calificación')+(d.prev.length?' · anteriores: '+d.prev.join(', '):''));
+    if(d.pd.length)b+=li('Actividades sin entregar ('+d.pd.length+')',d.pd.map(a=>etiq(g,a)+(a.nombre&&a.nombre!==etiq(g,a)?' – '+a.nombre:'')).join('; '));
+    if(d.td.length)b+=li('Entregadas a destiempo',d.td.map(a=>etiq(g,a)).join('; '));
+    if(d.al.length)b+=li('Alertas',d.al.join(' · '));
+    d.ob.forEach(o=>{b+=li('Observación '+fcorta(o.fecha),o.texto.replace(/\s+/g,' ').trim());});
+    d.ic.forEach(o=>{b+=li('Incidencia '+fcorta(o.fecha)+(o.hora?' '+o.hora:''),o.tipo+(o.grav?' ('+INC_G[o.grav].n.toLowerCase()+')':'')+'. '+o.desc.replace(/\s+/g,' ').trim()+((o.acc||[]).length?' Acciones: '+o.acc.join(', ')+'.':'')+((o.seg||[]).length?' Seguimiento: '+o.seg.map(s=>fcorta(s.f)+' '+s.t).join('; ')+'.':'')+((o.estado||'abierta')==='abierta'?' [En seguimiento]':' [Cerrada]'));});
+    b+=wP(wRun('Acuerdos / seguimiento de Orientación: ',{b:1,sz:19})+wRun('_______________________________________________________________________________________________',{sz:19,color:'888888'}),{ind:360,after:40});
+  });
+  // observaciones generales y firmas
+  b+=wP(wRun('4. Observaciones generales del docente',{b:1,sz:24,color:'0F7F7A'}),{before:240,after:60,keep:1});
+  for(let k=0;k<3;k++)b+=wP(wRun('_______________________________________________________________________________________________________________________________',{color:'888888'}),{after:120});
+  const WF=[4800,4800,4800];
+  b+=wP('',{after:600});
+  b+=wTable([wRow([wCell(wP(wRun('______________________________',{}),{align:'center',after:0}),WF[0]),wCell(wP(wRun('______________________________',{}),{align:'center',after:0}),WF[1]),wCell(wP(wRun('______________________________',{}),{align:'center',after:0}),WF[2])]),
+    wRow([wCell(wP(wRun(PF.docente||'Docente',{b:1,sz:18}),{align:'center',after:0}),WF[0]),wCell(wP(wRun('Orientación Educativa',{b:1,sz:18}),{align:'center',after:0}),WF[1]),wCell(wP(wRun('Vo. Bo. Subdirección',{b:1,sz:18}),{align:'center',after:0}),WF[2])]),
+    wRow([wCell(wP(wRun('Docente de '+matNom(g.materia),{sz:16,color:'555555'}),{align:'center',after:0}),WF[0]),wCell(wP(wRun('Nombre y firma',{sz:16,color:'555555'}),{align:'center',after:0}),WF[1]),wCell(wP(wRun('Nombre y firma',{sz:16,color:'555555'}),{align:'center',after:0}),WF[2])])],WF,{border:'FFFFFF'});
+  const doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'+b+
+    '<w:sectPr><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const foot='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr>'+wRun('Reporte a Orientación · '+matNom(g.materia)+' · Grupo '+g.nombre+' · Parcial '+p+' · Página ',{sz:16,color:'777777'})+
+    '<w:r><w:rPr><w:sz w:val="16"/><w:color w:val="777777"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="777777"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="777777"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="777777"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="777777"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>';
+  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="es-MX"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="252" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
+  return {doc,foot,styles};
+}
+async function descargarWordOrientacion(g,p){
+  try{await cargarJSZip();}catch(e){toast('Se necesita internet para armar el archivo de Word');return;}
+  const {doc,foot,styles}=docOrientacion(g,p),z=new JSZip();
+  z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
+  z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
+  z.file('word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>');
+  z.file('docProps/core.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Reporte a Orientación · Grupo '+wx(g.nombre)+' · Parcial '+p+'</dc:title><dc:creator>'+wx((S.perfil&&S.perfil.docente)||'Docente')+'</dc:creator></cp:coreProperties>');
+  z.file('word/document.xml',doc);z.file('word/styles.xml',styles);z.file('word/footer1.xml',foot);
+  const blob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  descargar('Reporte_Orientacion_'+archivoSeguro(g.nombre)+'_'+archivoSeguro(matCorto(g.materia))+'_P'+p+'.docx',blob);
+  toast('Reporte de Word descargado');
+}
 function render(){
   const r=ruta();estado();marcarNav();pintaSide();
   if(!r[0]&&uiPanel())return vPanel();
@@ -1015,8 +1112,8 @@ function vGrupo(g,t){
   titulo('Grupo '+g.nombre+(g.semestre?' · Semestre '+g.semestre:''),true);
   const hs=[g,...hermanos(g)].sort((a,b)=>matNom(a.materia).localeCompare(matNom(b.materia),'es'));
   const head='<div class="chips" style="margin:0 0 10px;gap:6px">'+hs.map(x=>x===g?'<span class="chip" style="background:'+matCol(x.materia)+';color:#fff;font-size:13px;padding:4px 10px">'+esc(matNom(x.materia))+'</span>':'<a class="chip inf" style="font-size:13px;padding:4px 10px;text-decoration:none" href="#g/'+x.id+'/'+t+'">'+esc(matNom(x.materia))+'</a>').join('')+'<a class="chip ok" style="font-size:13px;padding:4px 10px;text-decoration:none" href="#nuevo/'+g.id+'">+ asignatura</a></div>'+tabsGrupo(g,t)+
-    '<div class="row" style="margin:-4px 0 14px"><button class="btn sm" id="h-wa" style="background:#128c4a">📲 Reporte a orientación por WhatsApp</button><select class="in" id="h-wap" style="width:auto;padding:6px 10px" aria-label="Parcial del reporte">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===(t==='calif'&&g.pActual?g.pActual:pHoy(g))?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select></div>';
-  setTimeout(()=>{const b=$('#h-wa');if(b)b.onclick=()=>enviarWhatsApp(g,reporteOrientacion(g,+$('#h-wap').value));},0);
+    '<div class="row" style="margin:-4px 0 14px"><button class="btn sm" id="h-wa" style="background:#128c4a">📲 Reporte a orientación por WhatsApp</button><button class="btn sm" id="h-doc" style="background:#2b579a">📄 Reporte detallado en Word</button><select class="in" id="h-wap" style="width:auto;padding:6px 10px" aria-label="Parcial del reporte">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===(t==='calif'&&g.pActual?g.pActual:pHoy(g))?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select></div>';
+  setTimeout(()=>{const b=$('#h-wa');if(b)b.onclick=()=>enviarWhatsApp(g,reporteOrientacion(g,+$('#h-wap').value));const d=$('#h-doc');if(d)d.onclick=()=>descargarWordOrientacion(g,+$('#h-wap').value);},0);
   if(t==='calif')return vCalif(g,head);
   if(t==='avance')return vAvance(g,head);
   if(t==='insignias')return vInsignias(g,head);
