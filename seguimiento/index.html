@@ -1670,9 +1670,19 @@ function enviarWhatsApp(g,texto){
 async function copiar(t,ok){try{await navigator.clipboard.writeText(t);toast(ok);}catch(e){prompt('Copia el texto:',t);}}
 
 /* --- alumnos --- */
+function igualAl(h,a){return h.alumnos.find(k=>k.id===a.id)||h.alumnos.find(k=>normal(k.nombre)===normal(a.nombre));}
+function toggleBaja(g,a){const dar=!a.baja;
+  if(!confirm(dar?'¿Dar de baja a '+a.nombre+'? Deja de aparecer en el pase de lista, calificaciones y reportes'+(hermanos(g).length?' de todas las asignaturas del grupo':'')+'. Su información se conserva y puedes reactivarlo cuando quieras.':'¿Reactivar a '+a.nombre+'?'))return false;
+  alumnoEnHermanos(g,h=>{const o=igualAl(h,a);if(o){if(dar)o.baja=true;else delete o.baja;}});if(dar)a.baja=true;else delete a.baja;cambio();toast(dar?a.nombre+' dado de baja':a.nombre+' reactivado');return true;}
+function altaAlumnos(g,txt){const ya=new Set(g.alumnos.map(a=>normal(a.nombre)));const n=limpiarNombres(txt).filter(x=>!ya.has(normal(x)));if(!n.length){toast('Esos alumnos ya están en el grupo');return 0;}
+  n.forEach(x=>{const nu={id:uid(),nombre:x.toUpperCase()};g.alumnos.push(nu);ya.add(normal(x));alumnoEnHermanos(g,h=>{if(!h.alumnos.some(k=>normal(k.nombre)===normal(x)))h.alumnos.push(Object.assign({},nu));});});
+  cambio();toast(n.length===1?'Alumno agregado'+(hermanos(g).length?' en todas las asignaturas del grupo':''):n.length+' alumnos agregados'+(hermanos(g).length?' en todas las asignaturas del grupo':''));return n.length;}
 function vAlumnos(g,head){
   const p=pHoy(g),al=activos(g);
-  let h=head+'<div class="row" style="margin-bottom:10px"><label class="row" style="gap:6px;font-weight:700"><input type="checkbox" id="a-r"'+(soloRiesgo?' checked':'')+'> Solo alumnos con alerta</label></div>';
+  const bj=g.alumnos.filter(a=>a.baja).sort(nombreCmp);
+  let h=head+'<div class="card" style="padding:12px 14px"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><b>Altas y bajas</b><input class="in" id="al-nuevo" placeholder="Nombre del alumno nuevo (APELLIDOS NOMBRE)" style="flex:1;min-width:220px"><button class="btn sm" id="al-add">＋ Dar de alta</button><a class="btn sm sec" href="#g/'+g.id+'/grupo">Varios a la vez / importar Excel</a></div><p class="muted" style="margin:6px 0 0;font-size:13px">Para dar de baja, entra a la ficha del alumno (tócalo en la lista) y usa <b>Dar de baja</b>.'+(hermanos(g).length?' Las altas y bajas se aplican en todas las asignaturas del grupo.':'')+'</p>'+
+    (bj.length?'<details style="margin-top:8px"><summary>Dados de baja ('+bj.length+')</summary>'+bj.map(a=>'<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0"><a href="#a/'+g.id+'/'+a.id+'" style="text-decoration:line-through;opacity:.7">'+esc(a.nombre)+'</a><button class="btn sm sec" data-react="'+a.id+'">Reactivar</button></div>').join('')+'</details>':'')+'</div>'+
+    '<div class="row" style="margin-bottom:10px"><label class="row" style="gap:6px;font-weight:700"><input type="checkbox" id="a-r"'+(soloRiesgo?' checked':'')+'> Solo alumnos con alerta</label></div>';
   h+='<div class="tw"><table><thead><tr><th>Alumno</th><th class="num">Asist.</th><th class="num">Faltas</th>';
   for(let i=1;i<=g.parciales;i++)h+='<th class="num">P'+i+'</th>';
   h+='<th>Alertas</th></tr></thead><tbody>';let n=0;
@@ -1684,6 +1694,9 @@ function vAlumnos(g,head){
   h+='</tbody></table></div><p class="muted">Mientras no captures el examen de un parcial se muestran los puntos acumulados. Toca un alumno para ver su ficha.</p>';
   app.innerHTML=h;
   $('#a-r').onchange=e=>{soloRiesgo=e.target.checked;render();};
+  const add=()=>{const v=$('#al-nuevo').value.trim();if(!v){toast('Escribe el nombre del alumno');return;}if(altaAlumnos(g,v))render();};
+  $('#al-add').onclick=add;$('#al-nuevo').onkeydown=e=>{if(e.key==='Enter')add();};
+  app.querySelectorAll('[data-react]').forEach(b=>b.onclick=()=>{const a=g.alumnos.find(k=>k.id===b.dataset.react);if(a&&toggleBaja(g,a))render();});
   app.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=()=>location.hash=t.dataset.h);
 }
 
@@ -1948,7 +1961,7 @@ function vFicha(g,aid){
   const x=g.alumnos.find(a=>a.id===aid);if(!x){location.hash='g/'+g.id+'/alumnos';return;}
   titulo(x.nombre,true);
   const a=asis(g,aid),z=alertas(g,aid),fi=final(g,aid),seg=seguidas(g,aid);
-  let h='<div class="muted">'+esc(matNom(g.materia))+' · Grupo '+esc(g.nombre)+(x.baja?' · <b>Dado de baja</b>':'')+'</div><h2 style="margin-top:6px">'+esc(x.nombre)+'</h2>'+(z.length?chips(z):'<span class="chip ok">Sin alertas</span>');
+  let h='<div class="muted">'+esc(matNom(g.materia))+' · Grupo '+esc(g.nombre)+(x.baja?' · <b>Dado de baja</b>':'')+'</div><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:6px 0">'+esc(x.nombre)+'</h2><button class="btn sm '+(x.baja?'':'sec')+'" id="f-baja">'+(x.baja?'↩ Reactivar alumno':'Dar de baja')+'</button></div>'+(z.length?chips(z):'<span class="chip ok">Sin alertas</span>');
   h+='<div class="stat" style="margin-top:12px"><div><span>Asistencia</span><b>'+(a.pct==null?'—':Math.round(a.pct)+'%')+'</b></div><div><span>Faltas</span><b>'+a.F+'</b></div><div><span>Retardos</span><b>'+a.R+'</b></div><div><span>Justificadas</span><b>'+a.J+'</b></div><div><span>Faltas seguidas</span><b>'+seg+'</b></div><div><span>Promedio</span><b'+(fi!=null&&fi<6?' class="low"':'')+'>'+f1(fi)+'</b></div></div>';
   h+='<h3>Calificaciones</h3><div class="tw"><table><thead><tr><th>Parcial</th><th>Rubros</th><th class="num">Total</th><th class="num">Extra</th><th class="num">Cal.</th><th class="num">Faltas</th><th>Pendientes</th></tr></thead><tbody>';
   for(let p=1;p<=g.parciales;p++){const c=calif(g,aid,p);
@@ -1965,7 +1978,7 @@ function vFicha(g,aid){
   h+='<h3>Incidencias'+(LI.length?' <span class="chip">'+LI.filter(z=>incNeg(z.o)).length+'</span>':'')+'</h3>'+(LI.length?LI.map(z=>'<div class="inc" style="--c:'+(INC_T[z.o.tipo]||'#64748b')+'"><div class="ih">'+fcorta(z.o.fecha)+(z.o.hora?' · '+esc(z.o.hora):'')+(z.src!==g?' · '+esc(matNom(z.src.materia)):'')+' '+incTipoChip(z.o)+' '+incGravChip(z.o)+((z.o.estado||'abierta')==='abierta'?' <span class="chip inf">En seguimiento</span>':' <span class="chip ok">Cerrada</span>')+'</div><div class="ide" style="margin-top:4px">'+esc(z.o.desc)+'</div>'+((z.o.acc||[]).length?'<div class="muted" style="margin-top:4px">Acciones: '+esc(z.o.acc.join(', '))+'</div>':'')+'</div>').join(''):'<p class="muted">Sin incidencias.</p>')+
     '<p class="row"><a class="btn sm sec" href="#g/'+g.id+'/blog" id="f-blog">📊 Participación en el blog</a><button class="btn sm" id="f-inc">➕ Registrar incidencia</button><button class="btn sm sec" id="f-incp">🖨️ Reporte de incidencias (para padres u orientación)</button></p>';
   h+='<h3>Observaciones</h3>'+listaObs(g,g.obs.filter(o=>o.aid===aid),false)+formObs(g,aid);
-  app.innerHTML=h;wireObs(g,aid);
+  app.innerHTML=h;wireObs(g,aid);$("#f-baja").onclick=()=>{if(toggleBaja(g,x))render();};
   $('#f-blog').onclick=()=>{partAbierto=aid;partF.q='';};
   $('#f-inc').onclick=()=>{incPre=aid;incEdit=null;location.hash='g/'+g.id+'/inc';};
   $('#f-incp').onclick=()=>imprimir(incReporteAlumno(g,aid),'Incidencias_'+archivoSeguro(x.nombre));
