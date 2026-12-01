@@ -1680,7 +1680,8 @@ function altaAlumnos(g,txt){const ya=new Set(g.alumnos.map(a=>normal(a.nombre)))
 function vAlumnos(g,head){
   const p=pHoy(g),al=activos(g);
   const bj=g.alumnos.filter(a=>a.baja).sort(nombreCmp);
-  let h=head+'<div class="card" style="padding:12px 14px"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><b>Altas y bajas</b><input class="in" id="al-nuevo" placeholder="Nombre del alumno nuevo (APELLIDOS NOMBRE)" style="flex:1;min-width:220px"><button class="btn sm" id="al-add">＋ Dar de alta</button><a class="btn sm sec" href="#g/'+g.id+'/grupo">Varios a la vez / importar Excel</a></div><p class="muted" style="margin:6px 0 0;font-size:13px">Para dar de baja, entra a la ficha del alumno (tócalo en la lista) y usa <b>Dar de baja</b>.'+(hermanos(g).length?' Las altas y bajas se aplican en todas las asignaturas del grupo.':'')+'</p>'+
+  let h=head+'<div class="card" style="padding:12px 14px"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><b>Altas y bajas</b><input class="in" id="al-nuevo" placeholder="Nombre del alumno nuevo (APELLIDOS NOMBRE)" style="flex:1;min-width:220px"><button class="btn sm" id="al-add">＋ Dar de alta</button><a class="btn sm sec" href="#g/'+g.id+'/grupo">Varios a la vez / importar Excel</a></div><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><select class="in" id="al-bsel" style="flex:1;min-width:220px"><option value="">Elige al alumno que se da de baja…</option>'+al.map(a=>'<option value="'+a.id+'">'+esc(a.nombre)+'</option>').join('')+'</select><button class="btn sm danger" id="al-baja">− Dar de baja</button></div>'+
+    (hermanos(g).length?'<p class="muted" style="margin:6px 0 0;font-size:13px">Las altas y bajas se aplican en todas las asignaturas del grupo. También puedes dar de baja desde la ficha del alumno.</p>':'<p class="muted" style="margin:6px 0 0;font-size:13px">También puedes dar de baja desde la ficha del alumno.</p>')+
     (bj.length?'<details style="margin-top:8px"><summary>Dados de baja ('+bj.length+')</summary>'+bj.map(a=>'<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0"><a href="#a/'+g.id+'/'+a.id+'" style="text-decoration:line-through;opacity:.7">'+esc(a.nombre)+'</a><button class="btn sm sec" data-react="'+a.id+'">Reactivar</button></div>').join('')+'</details>':'')+'</div>'+
     '<div class="row" style="margin-bottom:10px"><label class="row" style="gap:6px;font-weight:700"><input type="checkbox" id="a-r"'+(soloRiesgo?' checked':'')+'> Solo alumnos con alerta</label></div>';
   h+='<div class="tw"><table><thead><tr><th>Alumno</th><th class="num">Asist.</th><th class="num">Faltas</th>';
@@ -1695,7 +1696,8 @@ function vAlumnos(g,head){
   app.innerHTML=h;
   $('#a-r').onchange=e=>{soloRiesgo=e.target.checked;render();};
   const add=()=>{const v=$('#al-nuevo').value.trim();if(!v){toast('Escribe el nombre del alumno');return;}if(altaAlumnos(g,v))render();};
-  $('#al-add').onclick=add;$('#al-nuevo').onkeydown=e=>{if(e.key==='Enter')add();};
+  $('#al-add').onclick=add;
+  $('#al-baja').onclick=()=>{const a=g.alumnos.find(k=>k.id===$('#al-bsel').value);if(!a){toast('Elige al alumno que se da de baja');return;}if(toggleBaja(g,a))render();};$('#al-nuevo').onkeydown=e=>{if(e.key==='Enter')add();};
   app.querySelectorAll('[data-react]').forEach(b=>b.onclick=()=>{const a=g.alumnos.find(k=>k.id===b.dataset.react);if(a&&toggleBaja(g,a))render();});
   app.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=()=>location.hash=t.dataset.h);
 }
