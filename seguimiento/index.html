@@ -596,9 +596,9 @@ function aplicarUi(){
 function marcarNav(){const m=$('#mnav');if(!m)return;const r=ruta()[0]||'';
   const k=r==='g'||r==='a'||r==='nuevo'||r==='grupos'?'grupos':r==='blog'?'blog':r==='reportes'?'reportes':r==='ajustes'?'x':'';
   m.querySelectorAll('a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.m===k));}
-const SUB={califs:[['calif','Concentrado'],['avance','📈 Avance del grupo']],conducta:[['inc','Incidencias'],['notas','Observaciones']],blogg:[['blog','Participación'],['insignias','Insignias → extra']],alumnos:[['alumnos','Lista y fichas'],['grupo','Configuración del grupo']]};
+const SUB={califs:[['calif','Concentrado'],['avance','📈 Avance del grupo'],['insignias','⭐ Insignias → extra']],conducta:[['inc','Incidencias'],['notas','Observaciones']],alumnos:[['alumnos','Lista, altas y bajas'],['grupo','Datos del grupo']]};
 function tabsNuevo(g,t){
-  const P=[['lista','Asistencia',['lista']],['calif','Calificaciones',['calif','avance'],'califs'],['inc','Conducta',['inc','notas'],'conducta'],['blog','Blog',['blog','insignias'],'blogg'],['alumnos','Alumnos',['alumnos','grupo'],'alumnos']];
+  const P=[['lista','Asistencia',['lista']],['calif','Calificaciones',['calif','avance','insignias'],'califs'],['inc','Conducta',['inc','notas'],'conducta'],['blog','Blog',['blog']],['alumnos','Alumnos',['alumnos','grupo'],'alumnos'],['rep','📄 Reportes',['rep']]];
   const act=P.find(x=>x[2].includes(t))||P[0];
   let h='<nav class="tabs" aria-label="Secciones del grupo">'+P.map(x=>'<a class="tab" href="#g/'+g.id+'/'+x[0]+'"'+(x===act?' aria-current="page"':'')+'>'+x[1]+'</a>').join('')+'</nav>';
   if(act[3])h+='<nav class="subtabs" aria-label="'+act[1]+'">'+SUB[act[3]].map(x=>'<a href="#g/'+g.id+'/'+x[0]+'"'+(x[0]===t?' aria-current="page"':'')+'>'+x[1]+'</a>').join('')+'</nav>';
@@ -627,9 +627,9 @@ function vReportes(){
   $('#rp-or').onclick=()=>enviarWhatsApp(g,reporteOrientacion(g,P()));
   $('#rp-doc').onclick=()=>descargarWordOrientacion(g,P());
   $('#rp-inc').onclick=()=>{const L=incFiltrar(g,{p:String(P())});if(!L.length){toast('Sin incidencias en el parcial '+P());return;}incF={p:String(P()),q:'',tipo:'',est:'',aid:''};imprimir(incBitacoraHtml(g,L),'Bitacora_incidencias_'+archivoSeguro(g.nombre));};
-  $('#rp-cal').onclick=()=>{location.hash='g/'+g.id+'/calif';};
+  $('#rp-cal').onclick=()=>{location.hash='g/'+g.id+'/rep';};
   $('#rp-blog').onclick=()=>{partF.p=String(P());location.hash='g/'+g.id+'/blog';};
-  $('#rp-ins').onclick=()=>{location.hash='g/'+g.id+'/insignias';};
+  $('#rp-ins').onclick=()=>{insP[g.id]=P();location.hash='g/'+g.id+'/insignias';};
   $('#rp-res').onclick=()=>{location.hash='ajustes';};
 }
 /* --- 🔒 bloqueo con PIN o huella (por equipo) --- */
@@ -1078,9 +1078,7 @@ function tabsGrupo(g,t){
 function vGrupo(g,t){
   titulo('Grupo '+g.nombre+(g.semestre?' · Semestre '+g.semestre:''),true);
   const hs=[g,...hermanos(g)].sort((a,b)=>matNom(a.materia).localeCompare(matNom(b.materia),'es'));
-  const head='<div class="chips" style="margin:0 0 10px;gap:6px">'+hs.map(x=>x===g?'<span class="chip" style="background:'+matCol(x.materia)+';color:#fff;font-size:13px;padding:4px 10px">'+esc(matNom(x.materia))+'</span>':'<a class="chip inf" style="font-size:13px;padding:4px 10px;text-decoration:none" href="#g/'+x.id+'/'+t+'">'+esc(matNom(x.materia))+'</a>').join('')+'<a class="chip ok" style="font-size:13px;padding:4px 10px;text-decoration:none" href="#nuevo/'+g.id+'">+ asignatura</a></div>'+tabsGrupo(g,t)+
-    '<div class="row" style="margin:-4px 0 14px"><button class="btn sm" id="h-wa" style="background:#128c4a">📲 Reporte a orientación por WhatsApp</button><button class="btn sm" id="h-doc" style="background:#2b579a">📄 Reporte detallado en Word</button><select class="in" id="h-wap" style="width:auto;padding:6px 10px" aria-label="Parcial del reporte">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===(t==='calif'&&g.pActual?g.pActual:pHoy(g))?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select></div>';
-  setTimeout(()=>{const b=$('#h-wa');if(b)b.onclick=()=>enviarWhatsApp(g,reporteOrientacion(g,+$('#h-wap').value));const d=$('#h-doc');if(d)d.onclick=()=>descargarWordOrientacion(g,+$('#h-wap').value);},0);
+  const head='<div class="chips" style="margin:0 0 10px;gap:6px">'+hs.map(x=>x===g?'<span class="chip" style="background:'+matCol(x.materia)+';color:#fff;font-size:13px;padding:4px 10px">'+esc(matNom(x.materia))+'</span>':'<a class="chip inf" style="font-size:13px;padding:4px 10px;text-decoration:none" href="#g/'+x.id+'/'+t+'">'+esc(matNom(x.materia))+'</a>').join('')+'<a class="chip ok" style="font-size:13px;padding:4px 10px;text-decoration:none" href="#nuevo/'+g.id+'">+ asignatura</a></div>'+tabsGrupo(g,t);
   if(t==='calif')return vCalif(g,head);
   if(t==='avance')return vAvance(g,head);
   if(t==='insignias')return vInsignias(g,head);
@@ -1089,6 +1087,7 @@ function vGrupo(g,t){
   if(t==='notas')return vNotas(g,head);
   if(t==='inc')return vInc(g,head);
   if(t==='grupo')return vGrupoAjustes(g,head);
+  if(t==='rep')return vRepGrupo(g,head);
   vLista(g,head);
 }
 
@@ -1097,7 +1096,7 @@ function vLista(g,head){
   const al=activos(g),s=g.asis[listaFecha],fechas=Object.keys(g.asis).sort().reverse();
   let h=head+'<div class="row"><input type="date" class="in" id="l-f" value="'+listaFecha+'" style="width:auto"><span class="chip inf">Parcial '+parcialDe(g,listaFecha)+'</span>'+
     (fechas.length?'<select class="in" id="l-ant" style="width:auto"><option value="">Días anteriores ('+fechas.length+')</option>'+fechas.map(f=>'<option value="'+f+'">'+fcorta(f)+'</option>').join('')+'</select>':'')+'</div>';
-  if(!al.length){app.innerHTML=h+'<div class="card empty-st">Este grupo no tiene alumnos. Agrégalos en la pestaña <a href="#g/'+g.id+'/grupo">Grupo</a>.</div>';return wireLista(g);}
+  if(!al.length){app.innerHTML=h+'<div class="card empty-st">Este grupo no tiene alumnos. Agrégalos en <a href="#g/'+g.id+'/alumnos">Alumnos → Lista, altas y bajas</a>.</div>';return wireLista(g);}
   h+='<div class="cnt" id="l-cnt"></div><div class="row" style="margin-bottom:10px"><button class="btn sm" id="l-todos">Todos presentes</button><span class="muted">A asistió (P en tu Excel) · F falta · R retardo · J justificada. Toca otra vez para quitar.</span></div><div class="lst">';
   al.forEach((a,i)=>{const c=s&&s.m[a.id];h+='<div class="al" data-a="'+a.id+'"><span class="n">'+(i+1)+'</span><span class="nm">'+esc(a.nombre)+'</span><span class="seg" role="group" aria-label="Asistencia de '+esc(a.nombre)+'">'+['A','F','R','J'].map(x=>'<button type="button" data-c="'+x+'" aria-pressed="'+(c===x)+'"'+(c===x?' class="on"':'')+'>'+x+'</button>').join('')+'</span></div>';});
   h+='</div>'+(s?'<p style="margin-top:14px"><button class="btn sm sec" id="l-borrar">Borrar el pase de lista de este día</button></p>':'');
@@ -1165,7 +1164,7 @@ function vCalif(g,head){
       else h+=r.peso>0?'<p style="margin:0 0 6px"><button class="btn sm sec" data-nu="'+r.id+'">+ Capturar '+esc(r.nombre)+' del parcial '+p+' (sobre '+r.peso+')</button></p>':'<p class="muted" style="margin:0 0 6px">Vale 0 %.</p>';}
   });
 
-  h+='<div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="margin:0">Concentrado del parcial '+p+'</h3><span class="row"><a class="btn sm sec" href="#g/'+g.id+'/blog">📊 Participación blog</a><a class="btn sm sec" href="#g/'+g.id+'/insignias">⭐ Insignias del blog</a><button class="btn sm xl" id="c-xls">⬇ Descargar parcial '+p+' (Excel)</button></span></div>';
+  h+='<div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="margin:0">Concentrado del parcial '+p+'</h3></div>';
   h+='<p class="muted">Cada rubro suma (calificación ÷ escala × valor) de sus actividades, sin pasar de su porcentaje. Cal. final = total ÷ 10 redondeado; menos de 60 puntos = 5. Las actividades vacías cuentan como 0. "Extra" suma décimas (por ejemplo, insignias del blog).</p>';
   const VA=valores(g,p),cols=RR.filter(r=>r.tipo!=='unico'||r.peso>0||itemsR(g,p,r.id).length);
   h+='<div class="tw"><table><thead><tr><th>N.P.</th><th>Alumno</th>'+ac.map(x=>'<th class="num" title="'+esc(x.nombre)+'">'+esc(etiq(g,x))+'<br><span style="text-transform:none;font-weight:600">'+fpt(VA.v[x.id])+' pts</span></th>').join('')+
@@ -1178,7 +1177,7 @@ function vCalif(g,head){
   h+='</tbody></table></div>';
 
   const pen=pendientesYTarde(g,p);
-  h+='<div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="margin:0">Faltantes, tardías, faltas, observaciones e incidencias</h3>'+(pen.length?'<span class="row"><button class="btn sm" id="c-wa" style="background:#128c4a">📲 Reporte a orientación (WhatsApp)</button><button class="btn sm sec" id="c-copen">Copiar</button></span>':'')+'</div>';
+  h+='<div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="margin:0">Faltantes, tardías, faltas, observaciones e incidencias</h3>'+'</div>';
   if(!itemsNoExam(g,p).length&&!pen.length)h+='<p class="muted">Sin actividades ni faltas todavía.</p>';
   else if(!pen.length)h+='<p class="muted">Todos entregaron todo a tiempo y sin faltas. 🎉</p>';
   else{h+='<div class="tw"><table><tbody>'+pen.map(([x,pd,td,ff,rr,ob,ic])=>'<tr class="click" data-h="a/'+g.id+'/'+x.id+'"><td class="nm">'+esc(x.nombre)+'</td><td style="white-space:normal"><span class="chips">'+pd.map(a=>'<span class="chip pen" title="'+esc(a.nombre)+'">'+esc(etiq(g,a))+'</span>').join('')+td.map(a=>'<span class="chip" title="'+esc(a.nombre)+'" style="background:#fff1d6;color:#7a4b00">⏰ '+esc(etiq(g,a))+'</span>').join('')+(ff.length?'<span class="chip inf" title="'+ff.map(fcorta).join(', ')+'">📅 '+ff.length+' falta'+(ff.length>1?'s':'')+'</span>':'')+(ob.length?'<span class="chip" style="background:#efe7ff;color:#4c1d95" title="'+esc(ob.map(o=>fcorta(o.fecha)+': '+o.texto).join(' | '))+'">📝 '+ob.length+' obs.</span>':'')+(ic&&ic.length?'<span class="chip" title="'+esc(ic.map(o=>fcorta(o.fecha)+': '+o.tipo).join(' | '))+'">⚠️ '+ic.length+' incid.</span>':'')+'</span></td></tr>').join('')+'</tbody></table></div>';}
@@ -1243,9 +1242,6 @@ function vCalif(g,head){
   app.querySelectorAll('[data-ex]').forEach(inp=>inp.onchange=()=>{const v=num(inp.value),aid=inp.dataset.ex;g.extra[p]=g.extra[p]||{};
     if(v==null){delete g.extra[p][aid];inp.classList.remove('bad');}else if(isNaN(v)||v<0||v>3){inp.classList.add('bad');toast('Escribe décimas, por ejemplo 0.4');return;}else{g.extra[p][aid]=v;inp.classList.remove('bad');}
     app.querySelector('[data-fin="'+aid+'"]').innerHTML=calHtml(calif(g,aid,p).fin);cambio();});
-  $('#c-xls').onclick=()=>exportarFormato(g,p);
-  if($('#c-copen'))$('#c-copen').onclick=()=>copiar(reporteOrientacion(g,p),'Reporte copiado');
-  if($('#c-wa'))$('#c-wa').onclick=()=>enviarWhatsApp(g,reporteOrientacion(g,p));
 }
 function wireCalifTabs(g){app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{g.pActual=+b.dataset.p;actSel=null;cambio();render();});}
 function vCaptura(g,a,h){
@@ -1298,15 +1294,17 @@ const VACIAS=new Set(['DE','LA','DEL','LOS','LAS','Y','EL']);
 const tokensN=t=>normal(t).split(' ').filter(w=>w.length>1&&!VACIAS.has(w));
 function parecido(blog,lista){const b=tokensN(blog),a=new Set(tokensN(lista));if(!b.length)return {s:0,h:0};const h=b.filter(w=>a.has(w)).length;return {s:h/b.length,h};}
 let insCache=null;
+let insP={};   // parcial elegido en Insignias, por grupo (no se pierde si la pantalla se vuelve a dibujar)
 function vInsignias(g,head){
   if(!g.pActual||g.pActual>g.parciales)g.pActual=pHoy(g);
-  let h=head+'<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">⭐ Insignias del blog → puntos extra</h3><span class="row"><a class="btn sm sec" href="#g/'+g.id+'/blog">📊 Participación</a><a class="btn sm sec" href="#g/'+g.id+'/calif">← Calificaciones</a></span></div>'+
+  const pSel=insP[g.id]&&insP[g.id]<=g.parciales?insP[g.id]:g.pActual;
+  let h=head+'<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">⭐ Insignias del blog → puntos extra</h3></div>'+
     '<p class="muted">Trae de tu hoja del blog las insignias de cada alumno de <b>'+esc(matNom(g.materia))+'</b> y calcula sus décimas extra: 10–19 pts = +0.2 · 20–29 = +0.4 · 30–39 = +0.6 · 40 o más = +1.0. Revisa y pulsa Aplicar.</p>'+
-    '<div class="row"><label for="i-p" style="font-weight:700">Aplicar al</label><select class="in" id="i-p" style="width:auto">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===g.pActual?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select><button class="btn sm sec" id="i-rec">↻ Volver a leer</button></div><div id="i-res" style="margin-top:12px"><p class="muted">Leyendo tu hoja del blog…</p></div></div>';
+    '<div class="row"><label for="i-p" style="font-weight:700">Aplicar al</label><select class="in" id="i-p" style="width:auto">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===pSel?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select><button class="btn sm sec" id="i-rec">↻ Volver a leer</button></div><div id="i-res" style="margin-top:12px"><p class="muted">Leyendo tu hoja del blog…</p></div></div>';
   app.innerHTML=h;
   const res=$('#i-res');
   $('#i-rec').onclick=()=>{insCache=null;cargar();};
-  $('#i-p').onchange=()=>pinta();
+  $('#i-p').onchange=()=>{insP[g.id]=+$('#i-p').value;pinta();};
   let datos=null;
   async function cargar(){
     if(!C.url){res.innerHTML='<p class="note">Primero conecta tu Hoja de Google en ⚙.</p>';return;}
@@ -1383,7 +1381,7 @@ function partPF(g,R){   // insignias por propósito formativo (alumnos que la ti
   return Object.keys(T).sort((a,b)=>+a.slice(2)-+b.slice(2)).map(k=>[k,T[k]]);
 }
 function vBlog(g,head){
-  let h=head+'<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">📊 Participación en el blog</h3><span class="row"><a class="btn sm sec" href="#g/'+g.id+'/insignias">⭐ Insignias → extra</a><a class="btn sm sec" href="#g/'+g.id+'/calif">← Calificaciones</a></span></div>'+
+  let h=head+'<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">📊 Participación en el blog</h3></div>'+
     '<p class="muted">Lo que hizo cada alumno de <b>'+esc(matNom(g.materia))+'</b> en el blog: días que entró, videos, prácticas, autoevaluaciones, simuladores e insignias.</p>'+
     '<div class="row"><select class="in" id="b-p" style="width:auto" aria-label="Periodo"><option value="">Todo el semestre</option>'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(+partF.p===i+1?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select>'+
     '<input class="in" id="b-q" placeholder="🔎 Buscar alumno" value="'+esc(partF.q)+'" style="flex:1;min-width:160px"><button class="btn sm sec" id="b-rec">↻ Volver a leer</button></div><div id="b-res" style="margin-top:12px"><p class="muted">Leyendo tu hoja del blog…</p></div></div>';
@@ -1969,9 +1967,8 @@ function vGrupoAjustes(g,head){
     '<h3>Periodo de cada parcial</h3><p class="muted">El pase de lista, las faltas y las alertas se cuentan según estas fechas.</p>';
   for(let p=1;p<=g.parciales;p++){const r=g.periodos[p]||{};h+='<div class="row" style="margin-bottom:6px"><b style="min-width:80px">Parcial '+p+'</b><span>del</span><input type="date" class="in" data-pi="'+p+'" value="'+esc(r.ini||'')+'" style="width:auto" aria-label="Inicio del parcial '+p+'"><span>al</span><input type="date" class="in" data-pf="'+p+'" value="'+esc(r.fin||'')+'" style="width:auto" aria-label="Fin del parcial '+p+'"></div>';}
   h+='</div>';
-  h+='<div class="card"><h3 style="margin-top:0">Alumnos ('+activos(g).length+')</h3>'+(activos(g).length>MAX_AL?'<p class="note">Tu formato de Excel tiene lugar para '+MAX_AL+' alumnos.</p>':'')+'<div class="lst">'+al.map(a=>'<div class="al"><input class="in" data-an="'+a.id+'" value="'+esc(a.nombre)+'" style="flex:1;padding:6px 10px'+(a.baja?';text-decoration:line-through;opacity:.6':'')+'" aria-label="Nombre"><button class="btn sm sec" data-ab="'+a.id+'">'+(a.baja?'Reactivar':'Dar de baja')+'</button></div>').join('')+'</div>'+
+  h+='<div class="card"><h3 style="margin-top:0">Nombres de los alumnos ('+activos(g).length+')</h3><p class="muted" style="margin-top:0">Aquí corriges cómo está escrito un nombre o agregas varios alumnos a la vez. Las bajas y reactivaciones están en <a href="#g/'+g.id+'/alumnos">Lista, altas y bajas</a>.</p>'+(activos(g).length>MAX_AL?'<p class="note">Tu formato de Excel tiene lugar para '+MAX_AL+' alumnos.</p>':'')+'<div class="lst">'+al.map(a=>'<div class="al"><input class="in" data-an="'+a.id+'" value="'+esc(a.nombre)+'" style="flex:1;padding:6px 10px'+(a.baja?';text-decoration:line-through;opacity:.6':'')+'" aria-label="Nombre"></div>').join('')+'</div>'+
     '<label class="f" for="g-mas">Agregar alumnos (uno por renglón): importa tu Excel o pega la lista</label>'+'<div class="imp"><label class="btn sm sec" for="g-file" style="cursor:pointer">📄 Importar desde Excel</label><input type="file" id="g-file" accept=".xlsx,.csv,.txt" class="hidden"><span class="row hidden" id="g-sel" style="margin-top:8px"><select class="in" id="g-hoja" style="width:auto" aria-label="Hoja"></select><select class="in" id="g-col" style="width:auto" aria-label="Columna"></select></span><p class="muted" id="g-msg" style="margin:6px 0 0"></p></div>'+'<textarea class="in" id="g-mas" style="min-height:70px"></textarea><p><button class="btn sm" id="g-addal">Agregar</button></p></div>';
-  h+='<div class="card"><h3 style="margin-top:0">Exportar</h3><p class="muted">Hojas de calificaciones con tu formato (encabezados, logos y fórmulas), llenas con los datos de este grupo.</p><div class="row">'+[1,2,3].filter(q=>q<=g.parciales).map(q=>'<button class="btn sm xl" data-xp="'+q+'">⬇ Parcial '+q+'</button>').join('')+'<button class="btn xl" id="x-fmt">⬇ Los '+Math.min(3,g.parciales)+' parciales juntos</button></div><div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><span class="muted" style="flex:1;min-width:200px">Formato que se usa: <b id="x-fnom">'+esc((formatoGuardado()||{}).nombre||'Formato de ejemplo (Prepa 252)')+'</b></span><label class="btn sm sec" for="x-up" style="cursor:pointer">⬆ Subir mi formato</label><input type="file" id="x-up" accept=".xlsx" class="hidden">'+(formatoGuardado()?'<button class="btn sm sec" id="x-orig">Volver al original</button>':'')+'</div><p class="muted" id="x-fmsg" style="margin:4px 0 0">Si cambias el encabezado, los logos o las filas de tu Excel, súbelo aquí. Debe conservar las hojas "Calif. 1er/2do/3er Parcial" con las mismas columnas.</p><div class="row" style="margin-top:8px"><button class="btn sm sec" id="x-comp">Archivo completo (con listas por mes, faltantes y resumen)</button><button class="btn sm sec" id="x-ob">Observaciones (CSV)</button></div></div>';
   h+='<div class="card"><h3 style="margin-top:0">Eliminar esta asignatura</h3><p class="muted">Borra '+esc(matNom(g.materia))+' de este grupo con toda su información'+(hermanos(g).length?'; las demás asignaturas del grupo no se tocan':'')+'. Descarga un respaldo antes.</p><button class="btn sm danger" id="g-del">Eliminar</button></div>';
   app.innerHTML=h;
   $('#g-nom').onchange=e=>{const v=e.target.value.trim();if(v){hermanos(g).forEach(h=>h.nombre=v);g.nombre=v;cambio();titulo('Grupo '+g.nombre+(g.semestre?' · Semestre '+g.semestre:''),true);}};
@@ -1993,6 +1990,30 @@ function vGrupoAjustes(g,head){
     alumnoEnHermanos(g,h=>{if(!h.alumnos.some(k=>normal(k.nombre)===normal(x)))h.alumnos.push(Object.assign({},nu));});});
     cambio();toast(n.length+' alumnos agregados'+(hermanos(g).length?' en todas las asignaturas del grupo':''));render();};
   $('#g-del').onclick=()=>{if(confirm('¿Eliminar '+matNom(g.materia)+' del grupo '+g.nombre+' con todos sus datos (lista, calificaciones y observaciones de esa asignatura)? No se puede deshacer.')){S.grupos=S.grupos.filter(x=>x!==g);cambio();location.hash='';}};
+
+}
+
+/* --- pestaña Reportes del grupo: todo lo que sale de la app (enviar, descargar, imprimir) --- */
+function vRepGrupo(g,head){
+  const pp=pHoy(g);
+  let h=head+'<div class="card"><div class="row" style="align-items:center"><b>Parcial del reporte</b><select class="in" id="rg-p" style="width:auto">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===pp?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select></div></div>';
+  const R=[
+    ['rg-wa','📲','Reporte a orientación por WhatsApp','Faltas, actividades pendientes, observaciones e incidencias de cada alumno.','Enviar','background:#128c4a'],
+    ['rg-cp','📋','Copiar el reporte a orientación','El mismo texto, para pegarlo en otro lado.','Copiar',''],
+    ['rg-doc','📄','Reporte detallado a orientación (Word)','Resumen, concentrado por alumno, detalle de quienes requieren seguimiento y firmas.','Descargar','background:#2b579a'],
+    ['rg-inc','🖨️','Bitácora de incidencias del parcial','Tabla con firmas de docente, orientación y subdirección.','Imprimir',''],
+    ['rg-av','📈','Avance del grupo','Gráficas de asistencia y calificaciones; se imprime o se guarda en PDF.','Ver',''],
+    ['rg-bl','📢','Participación en el blog','Días que entraron, prácticas, autoevaluaciones e insignias.','Ver','']];
+  h+='<div class="repl">'+R.map(r=>'<div class="repi"><span class="rico">'+r[1]+'</span><div style="flex:1;min-width:0"><b>'+r[2]+'</b><div class="muted" style="font-size:13px">'+r[3]+'</div></div><button class="btn sm" id="'+r[0]+'"'+(r[5]?' style="'+r[5]+'"':'')+'>'+r[4]+'</button></div>').join('')+'</div>';
+  h+='<div class="card"><h3 style="margin-top:0">⬇ Calificaciones en tu formato de Excel</h3><p class="muted">Hojas de calificaciones con tu formato (encabezados, logos y fórmulas), llenas con los datos de este grupo.</p><div class="row">'+[1,2,3].filter(q=>q<=g.parciales).map(q=>'<button class="btn sm xl" data-xp="'+q+'">⬇ Parcial '+q+'</button>').join('')+'<button class="btn xl" id="x-fmt">⬇ Los '+Math.min(3,g.parciales)+' parciales juntos</button></div><div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><span class="muted" style="flex:1;min-width:200px">Formato que se usa: <b id="x-fnom">'+esc((formatoGuardado()||{}).nombre||'Formato de ejemplo (Prepa 252)')+'</b></span><label class="btn sm sec" for="x-up" style="cursor:pointer">⬆ Subir mi formato</label><input type="file" id="x-up" accept=".xlsx" class="hidden">'+(formatoGuardado()?'<button class="btn sm sec" id="x-orig">Volver al original</button>':'')+'</div><p class="muted" id="x-fmsg" style="margin:4px 0 0">Si cambias el encabezado, los logos o las filas de tu Excel, súbelo aquí. Debe conservar las hojas "Calif. 1er/2do/3er Parcial" con las mismas columnas.</p><div class="row" style="margin-top:8px"><button class="btn sm sec" id="x-comp">Archivo completo (con listas por mes, faltantes y resumen)</button><button class="btn sm sec" id="x-ob">Observaciones (CSV)</button></div></div>';
+  app.innerHTML=h;
+  const P=()=>+$('#rg-p').value;
+  $('#rg-wa').onclick=()=>enviarWhatsApp(g,reporteOrientacion(g,P()));
+  $('#rg-cp').onclick=()=>copiar(reporteOrientacion(g,P()),'Reporte copiado');
+  $('#rg-doc').onclick=()=>descargarWordOrientacion(g,P());
+  $('#rg-inc').onclick=()=>{const L=incFiltrar(g,{p:String(P())});if(!L.length){toast('Sin incidencias en el parcial '+P());return;}imprimir(incBitacoraHtml(g,L),'Bitacora_incidencias_'+archivoSeguro(g.nombre));};
+  $('#rg-av').onclick=()=>{location.hash='g/'+g.id+'/avance';};
+  $('#rg-bl').onclick=()=>{partF.p=String(P());location.hash='g/'+g.id+'/blog';};
   $('#x-fmt').onclick=()=>exportarFormato(g,'parciales');
   $('#x-comp').onclick=()=>exportarFormato(g,'completo');
   $('#x-up').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#x-fmsg').textContent='Revisando '+f.name+'…';
@@ -2005,7 +2026,6 @@ function vGrupoAjustes(g,head){
   app.querySelectorAll('[data-xp]').forEach(b=>b.onclick=()=>exportarFormato(g,+b.dataset.xp));
   $('#x-ob').onclick=()=>{const rows=[['Fecha','Alumno','Tipo','Observación']];[...g.obs].sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(o=>{const a=g.alumnos.find(x=>x.id===o.aid);rows.push([o.fecha,a?a.nombre:'',o.tipo,o.texto]);});descargar('Observaciones_'+archivoSeguro(g.materia+'_'+g.nombre)+'.csv',csv(rows));};
 }
-
 /* ---------- exportar a TU formato de Excel ---------- */
 function cargarJSZip(){
   if(window.JSZip)return Promise.resolve();
