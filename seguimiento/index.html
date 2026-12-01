@@ -584,7 +584,6 @@ function wireBuscador(){
 /* --- diseño nuevo: menú principal (Hoy · Grupos · Blog · Reportes) --- */
 const UIK='seg_rrm_ui';
 const uiNuevo=()=>uiModo()!=='clasico';
-function setUi(v){try{localStorage.setItem(UIK,v);}catch(e){}aplicarUi();render();}
 function aplicarUi(){
   const n=uiNuevo();document.body.classList.toggle('nuevo',n);
   let m=$('#mnav');
@@ -604,37 +603,6 @@ function tabsNuevo(g,t){
   let h='<nav class="tabs" aria-label="Secciones del grupo">'+P.map(x=>'<a class="tab" href="#g/'+g.id+'/'+x[0]+'"'+(x===act?' aria-current="page"':'')+'>'+x[1]+'</a>').join('')+'</nav>';
   if(act[3])h+='<nav class="subtabs" aria-label="'+act[1]+'">'+SUB[act[3]].map(x=>'<a href="#g/'+g.id+'/'+x[0]+'"'+(x[0]===t?' aria-current="page"':'')+'>'+x[1]+'</a>').join('')+'</nav>';
   return h;
-}
-function vHoy(){
-  titulo('',false);
-  const d=new Date(),dias=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],mes=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-  let h='<h2 style="margin-top:4px">Hoy · '+dias[d.getDay()]+' '+d.getDate()+' de '+mes[d.getMonth()]+'</h2>';
-  if(S.grupos.length)h+=bloqueHoy();
-  if(!C.url)h+='<div class="card" style="background:var(--warn)"><b>Tus datos se guardan solo en este equipo.</b> <a href="#ajustes">Conecta tu Hoja de Google</a>.</div>';
-  if(!S.grupos.length){app.innerHTML=h+'<div class="card empty-st"><p><b>Todavía no tienes grupos.</b></p><a class="btn" href="#nuevo">Crear mi primer grupo</a></div>';return;}
-  const orden=[...S.grupos].sort((a,b)=>(a.nombre).localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
-  // alertas
-  const riesgo=[];let incAb=0;
-  orden.forEach(g=>{activos(g).forEach(a=>{const z=alertas(g,a.id);if(z.length)riesgo.push([g,a,z]);});incAb+=(g.inc||[]).filter(o=>incNeg(o)&&(o.estado||'abierta')==='abierta').length;});
-  h+='<div class="hoyal">'+
-    '<a class="hoyk '+(riesgo.length?'bad':'ok')+'" href="#hoy-riesgo"><b>'+riesgo.length+'</b><span>alumnos con alertas</span></a>'+
-    '<a class="hoyk '+(incAb?'warn':'ok')+'" href="#reportes"><b>'+incAb+'</b><span>incidencias en seguimiento</span></a>'+
-    (S.grupos.some(g=>g.materia==='PM1')?'<a class="hoyk inf" href="#blog" id="hoy-blog"><b>…</b><span>avisos visibles en el blog</span></a>':'')+'</div>';
-  h+='<h3>Tus grupos</h3><div class="hoyg">'+orden.map(g=>{const al=activos(g),hoyL=g.asis[hoy()];
-    return '<div class="hoyc" style="--c:'+matCol(g.materia)+'"><a class="hoyt" href="#g/'+g.id+'/lista"><b>'+esc(g.nombre)+'</b> · '+esc(matNom(g.materia))+'<span class="muted"> · '+al.length+' alumnos · Parcial '+pHoy(g)+'</span></a>'+
-      '<div class="row" style="gap:6px;margin-top:8px"><a class="btn sm'+(hoyL?' sec':'')+'" href="#g/'+g.id+'/lista">'+(hoyL?'✔ Lista de hoy':'✅ Pasar lista')+'</a><a class="btn sm sec" href="#g/'+g.id+'/inc">⚠️ Incidencia</a><a class="btn sm sec" href="#g/'+g.id+'/calif">📝 Calificaciones</a></div></div>';}).join('')+'</div>';
-  h+='<h3 id="hoy-riesgo">Alumnos que necesitan atención</h3>';
-  if(!riesgo.length)h+='<p class="muted">Nadie con alertas por ahora.</p>';
-  else{h+='<div class="tw"><table><thead><tr><th>Alumno</th><th>Grupo</th><th>Motivo</th></tr></thead><tbody>';
-    riesgo.sort((a,b)=>b[2].length-a[2].length||nombreCmp(a[1],b[1])).forEach(([g,a,z])=>{h+='<tr class="click" data-h="a/'+g.id+'/'+a.id+'"><td class="nm">'+esc(a.nombre)+'</td><td>'+esc(matCorto(g.materia))+' · '+esc(g.nombre)+'</td><td>'+chips(z)+'</td></tr>';});
-    h+='</tbody></table></div>';}
-  h+='<p class="muted" style="margin-top:22px;font-size:13px">Estás probando el <b>diseño nuevo</b>. <a href="#" id="ui-pan">Probar el diseño Panel</a> · <a href="#" id="ui-old">Volver al diseño anterior</a></p>';
-  app.innerHTML=h;
-  app.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=()=>location.hash=t.dataset.h);
-  $('#ui-old').onclick=e=>{e.preventDefault();setUi('clasico');};$('#ui-pan').onclick=e=>{e.preventDefault();setUi('panel');};
-  const hb=$('#hoy-blog');
-  if(hb&&C.url)api({accion:'blogleer',asig:'PM1'}).then(r=>{const b=r&&r.ok&&r.blog;const n=b?(b.avisos||[]).filter(a=>a.desde<=hoy()&&a.hasta>=hoy()).length:0;if($('#hoy-blog'))$('#hoy-blog b').textContent=n;}).catch(()=>{if($('#hoy-blog'))$('#hoy-blog b').textContent='—';});
-  else if(hb)hb.querySelector('b').textContent='—';
 }
 function vReportes(){
   titulo('📄 Reportes',true);
@@ -826,7 +794,7 @@ function vAvance(g,head){
     imprimir(incEnc(g,'Avance del grupo')+'<tr><td><b>Asignatura:</b> '+esc(matNom(g.materia))+'</td><td><b>Parcial del detalle:</b> '+pS+'</td></tr></table><div class="pgraf">'+c+'</div>','Avance_'+archivoSeguro(g.nombre));};
 }
 /* --- diseño "Panel": tablero profesional con barra lateral, buscador universal y acciones rápidas --- */
-const uiModo=()=>{try{const v=localStorage.getItem(UIK);return v==='clasico'||v==='panel'?v:'nuevo';}catch(e){return 'nuevo';}};
+const uiModo=()=>'panel'; // diseño único: Panel
 const uiPanel=()=>uiModo()==='panel';
 function aplicarPanel(){
   const on=uiPanel();document.body.classList.toggle('panel',on);
@@ -923,7 +891,7 @@ function vPanel(){
   const uf=[...new Map(fins.sort((a,b)=>a.f.localeCompare(b.f)).map(x=>[x.f+x.t,x])).values()].slice(0,3);
   h+='<aside class="pn-rail"><div class="card"><h3 style="margin-top:0">📅 Próximo</h3>'+(uf.length?uf.map(x=>{const n=Math.round((new Date(x.f+'T12:00:00')-new Date(hoy()+'T12:00:00'))/864e5);return '<div class="pn-ev"><b>'+fcorta(x.f)+'</b><span>'+esc(x.t)+'</span><em>'+(n===0?'hoy':n===1?'mañana':'en '+n+' días')+'</em></div>';}).join(''):'<p class="muted">Sin fechas próximas.</p>')+'</div>'+
     '<div class="card" id="pn-at"><h3 style="margin-top:0">🎯 Necesitan atención</h3>'+(riesgo.length?riesgo.sort((a,b)=>b[2].length-a[2].length||nombreCmp(a[1],b[1])).slice(0,8).map(([g,a,z])=>'<a class="pn-al" href="#a/'+g.id+'/'+a.id+'"><b>'+esc(a.nombre)+'</b><span>'+esc(g.nombre)+' · '+esc(z.slice(0,2).join(' · '))+'</span></a>').join('')+(riesgo.length>8?'<p class="muted" style="margin:6px 0 0">y '+(riesgo.length-8)+' más</p>':''):'<p class="muted">Nadie con alertas. 🎉</p>')+'</div>'+
-    '<p class="muted" style="font-size:13px">Diseño <b>Panel</b>. <a href="#ajustes">Cambiar diseño</a></p></aside></div>';
+    '</aside></div>';
   app.innerHTML=h;$('#pn-bus').onclick=abrirBuscador;
 }
 function heroGrupo(g){
@@ -1032,7 +1000,6 @@ function render(){
   if(r[0]==='horario')return vHorario();
   if(r[0]==='reportes')return vReportes();
   if(r[0]==='grupos')return vInicio();
-  if(!r[0]&&uiNuevo())return vHoy();
   if(r[0]==='g'&&grupo(r[1]))return vGrupo(grupo(r[1]),r[2]||'lista');
   if(r[0]==='a'&&grupo(r[1]))return vFicha(grupo(r[1]),r[2]);
   if(r[0]==='ajustes')return vAjustes();
@@ -2348,11 +2315,10 @@ function vAjustes(){
     '<label class="f" for="s-cl">Clave</label><input class="in" id="s-cl" type="password" value="'+esc(C.clave||'')+'" autocomplete="off">'+
     '<p class="row" style="margin-top:12px"><button class="btn" id="s-ok">Conectar</button>'+(C.url?'<button class="btn sec" id="s-des">Desconectar este equipo</button>':'')+'</p><p id="s-msg" class="muted"></p></div>';
   h+=tarjetaBloqueo()+tarjetaRespaldos();
-  h+='<div class="card"><h3 style="margin-top:0">Diseño de la app</h3><p class="muted">Elige cómo se acomodan las secciones en este equipo. Tus datos no cambian.</p><div class="row"><button class="btn sm'+(uiPanel()?'':' sec')+'" id="ui-p">📊 Panel (tablero, buscador y acciones rápidas)</button><button class="btn sm'+(uiModo()==='nuevo'?'':' sec')+'" id="ui-n">Hoy · Grupos · Blog · Reportes</button><button class="btn sm'+(uiModo()==='clasico'?'':' sec')+'" id="ui-c">Anterior</button></div></div>';
   h+='<div class="card"><h3 style="margin-top:0">Respaldo</h3><p class="muted">Descarga una copia completa de todo (grupos, listas, calificaciones y observaciones). Guárdala de vez en cuando.</p><div class="row"><button class="btn sm sec" id="r-dl">Descargar respaldo</button><label class="btn sm sec" for="r-up" style="cursor:pointer">Restaurar respaldo</label><input type="file" id="r-up" accept=".json,application/json" class="hidden"></div></div>';
   h+='<div class="card"><h3 style="margin-top:0">Cerrar sesión en este equipo</h3><p class="muted">Úsalo si compartes esta computadora o celular con otro maestro: borra de este equipo tus grupos, tu conexión y tu formato. En tu Hoja de Google no se borra nada.</p><button class="btn sm danger" id="s-salir">Cerrar sesión y borrar datos de este equipo</button></div>';
   h+='<p class="muted">Los datos de tus alumnos no se guardan en esta página: viven en este equipo y en tu Hoja de Google. Sin la clave nadie puede verlos.</p>';
-  app.innerHTML=h;wireBloqueo();wireRespaldos();$('#ui-p').onclick=()=>{setUi('panel');location.hash='';};$('#ui-n').onclick=()=>{setUi('nuevo');location.hash='';};$('#ui-c').onclick=()=>{setUi('clasico');location.hash='';};
+  app.innerHTML=h;wireBloqueo();wireRespaldos();
   const guardaPerfil=()=>{S.perfil={docente:$('#p-doc').value.trim(),escuela:$('#p-esc').value.trim()};if(!S.perfil.escuela)delete S.perfil.escuela;cambio();titulo('Ajustes',true);toast('Datos guardados');};
   $('#p-doc').onchange=guardaPerfil;$('#p-esc').onchange=guardaPerfil;
   $('#s-ok').onclick=async()=>{
