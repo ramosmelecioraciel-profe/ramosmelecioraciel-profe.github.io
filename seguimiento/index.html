@@ -1998,9 +1998,8 @@ function vRepGrupo(g,head){
   const pp=pHoy(g);
   let h=head+'<div class="card"><div class="row" style="align-items:center"><b>Parcial del reporte</b><select class="in" id="rg-p" style="width:auto">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===pp?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select></div></div>';
   const R=[
-    ['rg-wa','📲','Reporte a orientación por WhatsApp','Faltas, actividades pendientes, observaciones e incidencias de cada alumno.','Enviar','background:#128c4a'],
-    ['rg-cp','📋','Copiar el reporte a orientación','El mismo texto, para pegarlo en otro lado.','Copiar',''],
     ['rg-doc','📄','Reporte detallado a orientación (Word)','Resumen, concentrado por alumno, detalle de quienes requieren seguimiento y firmas.','Descargar','background:#2b579a'],
+    ['rg-wa','📲','Reporte a orientación por WhatsApp','Faltas, actividades pendientes, observaciones e incidencias de cada alumno. También puedes <a href="#" id="rg-cp">copiar el texto</a>.','Enviar','background:#128c4a'],
     ['rg-inc','🖨️','Bitácora de incidencias del parcial','Tabla con firmas de docente, orientación y subdirección.','Imprimir',''],
     ['rg-av','📈','Avance del grupo','Gráficas de asistencia y calificaciones; se imprime o se guarda en PDF.','Ver',''],
     ['rg-bl','📢','Participación en el blog','Días que entraron, prácticas, autoevaluaciones e insignias.','Ver','']];
@@ -2009,7 +2008,7 @@ function vRepGrupo(g,head){
   app.innerHTML=h;
   const P=()=>+$('#rg-p').value;
   $('#rg-wa').onclick=()=>enviarWhatsApp(g,reporteOrientacion(g,P()));
-  $('#rg-cp').onclick=()=>copiar(reporteOrientacion(g,P()),'Reporte copiado');
+  $('#rg-cp').onclick=e=>{e.preventDefault();copiar(reporteOrientacion(g,P()),'Reporte copiado');};
   $('#rg-doc').onclick=()=>descargarWordOrientacion(g,P());
   $('#rg-inc').onclick=()=>{const L=incFiltrar(g,{p:String(P())});if(!L.length){toast('Sin incidencias en el parcial '+P());return;}imprimir(incBitacoraHtml(g,L),'Bitacora_incidencias_'+archivoSeguro(g.nombre));};
   $('#rg-av').onclick=()=>{location.hash='g/'+g.id+'/avance';};
