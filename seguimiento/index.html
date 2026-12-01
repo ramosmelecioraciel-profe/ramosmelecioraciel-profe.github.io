@@ -128,7 +128,7 @@ body.panel header.top{background:var(--board)}
 kbd{font:700 11px ui-monospace,monospace;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:#475569;background:#fff;margin-left:8px}
 #rap{position:fixed;inset:0;z-index:80;background:rgba(15,23,42,.4);display:flex;align-items:flex-end;justify-content:center}
 .rap-c{background:var(--card);border-radius:20px 20px 0 0;width:min(560px,100%);padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
-.rap-a{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
+.rap-a{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .rap-a button{border:1.5px solid var(--line);background:var(--paper);border-radius:14px;padding:12px 4px;font-size:24px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
 .rap-a button span{font-size:12px;font-weight:800;color:var(--ink)}.rap-a button.on{border-color:var(--board);background:#e8eef7}
 .rap-gl{display:flex;flex-wrap:wrap;gap:8px}.rap-gl button{border:2px solid var(--c);background:var(--card);border-radius:12px;padding:8px 12px;font-weight:800;cursor:pointer}.rap-gl button.sug{background:var(--c);color:#fff}
@@ -881,7 +881,7 @@ function abrirRapidas(){
   const orden=[...S.grupos].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true}));
   const o=document.createElement('div');o.id='rap';
   o.innerHTML='<div class="rap-c"><b style="font-size:17px">Acción rápida</b>'+(cur?'<p class="muted" style="margin:2px 0 8px">Tu clase de '+(cur.ini<=ahora?'ahora':'las '+esc(cur.ini))+': <b>'+esc(cur.g.nombre)+' · '+esc(matCorto(cur.g.materia))+'</b></p>':'')+
-    '<div class="rap-a"><button type="button" data-ra="lista">✅<span>Pasar lista</span></button><button type="button" data-ra="inc">⚠️<span>Incidencia</span></button><button type="button" data-ra="calif">📝<span>Calificar</span></button><button type="button" data-ra="blog">📢<span>Aviso en blog</span></button><button type="button" data-ra="bus">🔎<span>Buscar</span></button></div>'+
+    '<div class="rap-a"><button type="button" data-ra="lista">✅<span>Pasar lista</span></button><button type="button" data-ra="inc">⚠️<span>Incidencia</span></button><button type="button" data-ra="calif">📝<span>Calificar</span></button><button type="button" data-ra="alumnos">👤<span>Alta / baja</span></button><button type="button" data-ra="blog">📢<span>Aviso en blog</span></button><button type="button" data-ra="bus">🔎<span>Buscar</span></button></div>'+
     '<div id="rap-g" hidden><p class="muted" style="margin:10px 0 6px">¿En qué grupo?</p><div class="rap-gl">'+orden.map(g=>'<button type="button" data-rg="'+g.id+'" style="--c:'+matCol(g.materia)+'"'+(cur&&cur.g===g?' class="sug"':'')+'>'+esc(g.nombre)+' <small>'+esc(matCorto(g.materia))+'</small></button>').join('')+'</div></div></div>';
   document.body.appendChild(o);let acc=null;
   o.onclick=e=>{if(e.target===o)o.remove();};
@@ -1961,7 +1961,7 @@ function vFicha(g,aid){
   const x=g.alumnos.find(a=>a.id===aid);if(!x){location.hash='g/'+g.id+'/alumnos';return;}
   titulo(x.nombre,true);
   const a=asis(g,aid),z=alertas(g,aid),fi=final(g,aid),seg=seguidas(g,aid);
-  let h='<div class="muted">'+esc(matNom(g.materia))+' · Grupo '+esc(g.nombre)+(x.baja?' · <b>Dado de baja</b>':'')+'</div><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:6px 0">'+esc(x.nombre)+'</h2><button class="btn sm '+(x.baja?'':'sec')+'" id="f-baja">'+(x.baja?'↩ Reactivar alumno':'Dar de baja')+'</button></div>'+(z.length?chips(z):'<span class="chip ok">Sin alertas</span>');
+  let h='<div class="muted">'+esc(matNom(g.materia))+' · Grupo '+esc(g.nombre)+(x.baja?' · <b>Dado de baja</b>':'')+'</div><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:6px 0">'+esc(x.nombre)+'</h2><span class="row" style="gap:6px"><a class="btn sm sec" href="#g/'+g.id+'/alumnos">＋ Dar de alta otro alumno</a><button class="btn sm '+(x.baja?'':'sec')+'" id="f-baja">'+(x.baja?'↩ Reactivar alumno':'Dar de baja')+'</button></span></div>'+(z.length?chips(z):'<span class="chip ok">Sin alertas</span>');
   h+='<div class="stat" style="margin-top:12px"><div><span>Asistencia</span><b>'+(a.pct==null?'—':Math.round(a.pct)+'%')+'</b></div><div><span>Faltas</span><b>'+a.F+'</b></div><div><span>Retardos</span><b>'+a.R+'</b></div><div><span>Justificadas</span><b>'+a.J+'</b></div><div><span>Faltas seguidas</span><b>'+seg+'</b></div><div><span>Promedio</span><b'+(fi!=null&&fi<6?' class="low"':'')+'>'+f1(fi)+'</b></div></div>';
   h+='<h3>Calificaciones</h3><div class="tw"><table><thead><tr><th>Parcial</th><th>Rubros</th><th class="num">Total</th><th class="num">Extra</th><th class="num">Cal.</th><th class="num">Faltas</th><th>Pendientes</th></tr></thead><tbody>';
   for(let p=1;p<=g.parciales;p++){const c=calif(g,aid,p);
