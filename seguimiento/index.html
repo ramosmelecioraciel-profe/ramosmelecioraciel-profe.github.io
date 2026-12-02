@@ -383,6 +383,19 @@ function estado(){
   else{t='Guardado ✓';c='ok';}
   el.textContent=t;el.className='sync '+c;
 }
+/* copia de lo último que quedó igual en la nube y en este equipo: sirve para combinar cambios de dos equipos */
+const LSB='seg_rrm_base';
+function guardarBase(d){try{localStorage.setItem(LSB,typeof d==='string'?d:JSON.stringify(d));}catch(e){try{localStorage.removeItem(LSB);}catch(_){}}}
+function leerBase(){try{const t=localStorage.getItem(LSB);return t?JSON.parse(t):null;}catch(e){return null;}}
+function combinarNube(r){   // mezcla lo de la nube (otro equipo) con lo de aquí sin perder lo capturado en ninguno
+  const nube=migrar(clon(r.datos||blank())),base=leerBase();
+  const antes=JSON.stringify(S);
+  S=mez(base?migrar(base):{grupos:[]},S,nube);
+  C.rev=r.rev||0;C.dirty=true;conflicto=null;$('#banner').innerHTML='';persist();
+  try{guardarBase(r.datos||blank());}catch(e){}
+  if(JSON.stringify(S)!==antes)render();
+  toast('Se combinaron tus cambios con los de tu otro equipo');
+}
 async function bajar(){
   if(!C.url){estado();return;}
   if(ocupado)return;
@@ -393,9 +406,9 @@ async function bajar(){
     if(!r.ok){red=r.error==='clave'||r.error==='sinclave'?'clave':'off';estado();return;}
     red=null;const srev=r.rev||0;
     if(C.dirty){
-      if(srev===C.rev)subir();else if(srev>C.rev){conflicto=r;mostrarConflicto();}
+      if(srev===C.rev)subir();else if(srev>C.rev){combinarNube(r);subir();}
     }else if(srev>C.rev||(srev===0&&!S.grupos.length)){
-      if(r.datos)S=migrar(r.datos);
+      if(r.datos){S=migrar(r.datos);guardarBase(r.datos);}
       C.rev=srev;persist();render();
     }else if(srev===0&&S.grupos.length){C.dirty=true;C.rev=0;subir();}
   }catch(e){ocupado=false;red='off';}
@@ -408,10 +421,11 @@ async function subir(forzar){
   if(!C.url||!C.dirty||ocupado||(conflicto&&!forzar)){estado();return;}
   ocupado=true;estado();const mio=seq;
   try{
+    const env=JSON.stringify(S);
     const r=await api({accion:'guardar',base:forzar?-1:C.rev,datos:S});
     red=null;
-    if(r.ok){C.rev=r.rev;if(seq===mio)C.dirty=false;conflicto=null;$('#banner').innerHTML='';persist();}
-    else if(r.error==='conflicto'){conflicto=r;mostrarConflicto();}
+    if(r.ok){C.rev=r.rev;if(seq===mio)C.dirty=false;conflicto=null;$('#banner').innerHTML='';guardarBase(env);persist();}
+    else if(r.error==='conflicto'){ocupado=false;combinarNube(r);clearTimeout(tSub);tSub=setTimeout(subir,300);estado();return;}
     else red=r.error==='clave'||r.error==='sinclave'?'clave':'off';
   }catch(e){red='off';}
   ocupado=false;estado();
@@ -516,11 +530,15 @@ function copiarRubros(src,dst,q,dq){   // copia los rubros del parcial q de src 
   if(unicos)return unicos.nombre+' tiene varias actividades';
   dst.rub=dst.rub||{};dst.rub[dq]=S1.map(r=>Object.assign({},r));return '';
 }
+const alDe=(g,aid)=>g.alumnos.find(a=>a.id===aid)||{};
+const esNC=(g,aid,p)=>(alDe(g,aid).nc||[]).includes(+p);   // "No cursó" ese parcial (llegó después)
+const antesAlta=(g,aid,a)=>{const al=alDe(g,aid).alta;return !!(al&&a&&a.fecha&&a.fecha<al&&!esNum(a.notas[aid]));};  // actividad anterior a su llegada
 function calif(g,aid,p){
   const RR=rubros(g,p),ac=actsP(g,p),ex=examP(g,p),det={},pend=[];let hay=false,total=0,exam=null,hayEx=false;
+  if(esNC(g,aid,p))return {RR,det:{},ac,notas:ac.map(()=>null),pend:[],n:ac.length,pa:pondA(g,p),pe:pondE(g,p),pp:pondP(g,p),pz:paecP(g,p),escala:null,exam:null,paec:null,hayPaec:false,hayExam:false,extra:0,total:null,fin:null,nc:true};
   for(const r of RR){
-    if(r.tipo==='lista'){const it=itemsR(g,p,r.id);if(!it.length){det[r.id]=null;continue;}const V=valoresR(g,p,r.id).v;
-      let s=0;it.forEach(a=>{const v=notaEf(g,a,aid);if(esNum(v))s+=v/actMax(a)*V[a.id];else pend.push(a);});det[r.id]=s;hay=true;total+=s;}
+    if(r.tipo==='lista'){const it=itemsR(g,p,r.id).filter(a=>!antesAlta(g,aid,a));if(!it.length){det[r.id]=null;continue;}const V0=valoresR(g,p,r.id).v,todo=itemsR(g,p,r.id).reduce((t,a)=>t+(V0[a.id]||0),0),cuenta=it.reduce((t,a)=>t+(V0[a.id]||0),0),k=cuenta>0?todo/cuenta:1;
+      let s=0;it.forEach(a=>{const v=notaEf(g,a,aid);if(esNum(v))s+=v/actMax(a)*V0[a.id]*k;else pend.push(a);});det[r.id]=s;hay=true;total+=s;}
     else if(r.tipo==='unico'){const a=itemsR(g,p,r.id)[0];if(!a||!(r.peso>0)){det[r.id]=null;continue;}hay=true;
       const v=notaEf(g,a,aid),c=esNum(v)?v/actMax(a)*r.peso:null;det[r.id]=c;total+=c||0;if(!esNum(a.notas[aid]))pend.push(a);}
     else{if(!ex||!(r.peso>0)){det[r.id]=null;continue;}hay=true;hayEx=true;
@@ -1651,7 +1669,8 @@ function toggleBaja(g,a){const dar=!a.baja;
   if(!confirm(dar?'¿Dar de baja a '+a.nombre+'? Deja de aparecer en el pase de lista, calificaciones y reportes'+(hermanos(g).length?' de todas las asignaturas del grupo':'')+'. Su información se conserva y puedes reactivarlo cuando quieras.':'¿Reactivar a '+a.nombre+'?'))return false;
   alumnoEnHermanos(g,h=>{const o=igualAl(h,a);if(o){if(dar)o.baja=true;else delete o.baja;}});if(dar)a.baja=true;else delete a.baja;cambio();toast(dar?a.nombre+' dado de baja':a.nombre+' reactivado');return true;}
 function altaAlumnos(g,txt){const ya=new Set(g.alumnos.map(a=>normal(a.nombre)));const n=limpiarNombres(txt).filter(x=>!ya.has(normal(x)));if(!n.length){toast('Esos alumnos ya están en el grupo');return 0;}
-  n.forEach(x=>{const nu={id:uid(),nombre:x.toUpperCase()};g.alumnos.push(nu);ya.add(normal(x));alumnoEnHermanos(g,h=>{if(!h.alumnos.some(k=>normal(k.nombre)===normal(x)))h.alumnos.push(Object.assign({},nu));});});
+  const yaInicio=Object.keys(g.asis||{}).length>0||(g.acts||[]).length>0,pAct=pHoy(g);
+  n.forEach(x=>{const nu={id:uid(),nombre:x.toUpperCase()};if(yaInicio){nu.alta=hoy();const nc=[];for(let q=1;q<pAct;q++)nc.push(q);if(nc.length)nu.nc=nc;}g.alumnos.push(nu);ya.add(normal(x));alumnoEnHermanos(g,h=>{if(!h.alumnos.some(k=>normal(k.nombre)===normal(x)))h.alumnos.push(Object.assign({},nu));});});
   cambio();toast(n.length===1?'Alumno agregado'+(hermanos(g).length?' en todas las asignaturas del grupo':''):n.length+' alumnos agregados'+(hermanos(g).length?' en todas las asignaturas del grupo':''));return n.length;}
 function vAlumnos(g,head){
   const p=pHoy(g),al=activos(g);
@@ -1665,7 +1684,7 @@ function vAlumnos(g,head){
   h+='<th>Alertas</th></tr></thead><tbody>';let n=0;
   al.forEach(x=>{const a=asis(g,x.id),z=alertas(g,x.id);if(soloRiesgo&&!z.length)return;n++;
     h+='<tr class="click" data-h="a/'+g.id+'/'+x.id+'"><td class="nm">'+esc(x.nombre)+'</td><td class="num'+(a.pct!=null&&a.pct<80?' low':'')+'">'+(a.pct==null?'—':Math.round(a.pct)+'%')+'</td><td class="num">'+a.F+'</td>';
-    for(let i=1;i<=g.parciales;i++){const c=calif(g,x.id,i);h+='<td class="num">'+(c.fin==null?'—':(c.hayExam?calHtml(c.fin):'<span class="muted" title="Sin examen todavía">'+f1(c.total)+' pts</span>'))+'</td>';}
+    for(let i=1;i<=g.parciales;i++){const c=calif(g,x.id,i);h+='<td class="num">'+(c.nc?'<span class="chip" title="No cursó este parcial">NC</span>':c.fin==null?'—':(c.hayExam?calHtml(c.fin):'<span class="muted" title="Sin examen todavía">'+f1(c.total)+' pts</span>'))+'</td>';}
     h+='<td>'+chips(z)+'</td></tr>';});
   if(!n)h+='<tr><td colspan="'+(4+g.parciales)+'" class="muted">'+(soloRiesgo?'Ningún alumno con alertas.':'Sin alumnos.')+'</td></tr>';
   h+='</tbody></table></div><p class="muted">Mientras no captures el examen de un parcial se muestran los puntos acumulados. Toca un alumno para ver su ficha.</p>';
@@ -1941,10 +1960,11 @@ function vFicha(g,aid){
   const a=asis(g,aid),z=alertas(g,aid),fi=final(g,aid),seg=seguidas(g,aid);
   let h='<div class="muted">'+esc(matNom(g.materia))+' · Grupo '+esc(g.nombre)+(x.baja?' · <b>Dado de baja</b>':'')+'</div><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:6px 0">'+esc(x.nombre)+'</h2><span class="row" style="gap:6px"><a class="btn sm sec" href="#g/'+g.id+'/alumnos">＋ Dar de alta otro alumno</a><button class="btn sm '+(x.baja?'':'sec')+'" id="f-baja">'+(x.baja?'↩ Reactivar alumno':'Dar de baja')+'</button></span></div>'+(z.length?chips(z):'<span class="chip ok">Sin alertas</span>');
   h+='<div class="stat" style="margin-top:12px"><div><span>Asistencia</span><b>'+(a.pct==null?'—':Math.round(a.pct)+'%')+'</b></div><div><span>Faltas</span><b>'+a.F+'</b></div><div><span>Retardos</span><b>'+a.R+'</b></div><div><span>Justificadas</span><b>'+a.J+'</b></div><div><span>Faltas seguidas</span><b>'+seg+'</b></div><div><span>Promedio</span><b'+(fi!=null&&fi<6?' class="low"':'')+'>'+f1(fi)+'</b></div></div>';
-  h+='<h3>Calificaciones</h3><div class="tw"><table><thead><tr><th>Parcial</th><th>Rubros</th><th class="num">Total</th><th class="num">Extra</th><th class="num">Cal.</th><th class="num">Faltas</th><th>Pendientes</th></tr></thead><tbody>';
+  h+='<h3>Calificaciones</h3>'+(x.alta?'<p class="muted" style="margin-top:-6px">Se dio de alta el '+fcorta(x.alta)+'. Las actividades anteriores a esa fecha no le cuentan como pendientes.</p>':'')+'<div class="tw"><table><thead><tr><th>Parcial</th><th>Rubros</th><th class="num">Total</th><th class="num">Extra</th><th class="num">Cal.</th><th class="num">Faltas</th><th>Pendientes</th><th></th></tr></thead><tbody>';
   for(let p=1;p<=g.parciales;p++){const c=calif(g,aid,p);
+    if(c.nc){h+='<tr><td>Parcial '+p+'</td><td colspan="6"><span class="chip">NC</span> <span class="muted">No cursó este parcial: no cuenta en su promedio ni en los reportes.</span></td><td><button class="btn sm sec" data-nc="'+p+'">Quitar NC</button></td></tr>';continue;}
     const des=c.RR.filter(r=>r.peso>0).map(r=>esc(r.nombre)+' <b>'+(c.det[r.id]==null?'—':f1(c.det[r.id]))+'</b>/'+r.peso).join(' · ');
-    h+='<tr><td>Parcial '+p+'</td><td style="white-space:normal;font-size:13px">'+des+'</td><td class="num">'+f1(c.total)+'</td><td class="num">'+(c.extra?'+'+c.extra:'—')+'</td><td class="num">'+(c.hayExam?calHtml(c.fin):'—')+'</td><td class="num">'+asis(g,aid,p).F+'</td><td>'+(c.pend.length?'<span class="chip">'+c.pend.length+'</span>':'')+'</td></tr>';}
+    h+='<tr><td>Parcial '+p+'</td><td style="white-space:normal;font-size:13px">'+des+'</td><td class="num">'+f1(c.total)+'</td><td class="num">'+(c.extra?'+'+c.extra:'—')+'</td><td class="num">'+(c.hayExam?calHtml(c.fin):'—')+'</td><td class="num">'+asis(g,aid,p).F+'</td><td>'+(c.pend.length?'<span class="chip">'+c.pend.length+'</span>':'')+'</td><td><button class="btn sm sec" data-nc="'+p+'" title="Márcalo si el alumno llegó después de este parcial">No cursó</button></td></tr>';}
   h+='</tbody></table></div>';
   for(let p=1;p<=g.parciales;p++){const todas=itemsNoExam(g,p),ex=examP(g,p),re=rubExam(g,p);if(!todas.length&&!ex)continue;
     h+='<details'+(p===pHoy(g)?' open':'')+'><summary>Actividades del parcial '+p+'</summary><table style="margin-top:6px"><tbody>'+todas.map(z2=>{const v=notaEf(g,z2,aid),tt=esTarde(z2,aid);return '<tr><td class="num" style="width:70px">'+esc(etiq(g,z2))+'</td><td class="nm">'+esc(z2.nombre)+(tt?'<div class="muted" style="color:#9a5b00;font-weight:700">⏰ Entregó tarde ('+fcorta(z2.tarde[aid])+')'+(esNum(z2.notas[aid])&&z2.notas[aid]!==v?': '+z2.notas[aid]+' → '+fpt(v):'')+'</div>':'')+'</td><td class="num'+(esNum(v)?(v/actMax(z2)<0.6?' low':''):' empty')+'">'+(esNum(v)?fpt(v)+(actMax(z2)!==10?' / '+actMax(z2):''):'No entregó')+'</td></tr>';}).join('')+
@@ -1956,7 +1976,11 @@ function vFicha(g,aid){
   h+='<h3>Incidencias'+(LI.length?' <span class="chip">'+LI.filter(z=>incNeg(z.o)).length+'</span>':'')+'</h3>'+(LI.length?LI.map(z=>'<div class="inc" style="--c:'+(INC_T[z.o.tipo]||'#64748b')+'"><div class="ih">'+fcorta(z.o.fecha)+(z.o.hora?' · '+esc(z.o.hora):'')+(z.src!==g?' · '+esc(matNom(z.src.materia)):'')+' '+incTipoChip(z.o)+' '+incGravChip(z.o)+((z.o.estado||'abierta')==='abierta'?' <span class="chip inf">En seguimiento</span>':' <span class="chip ok">Cerrada</span>')+'</div><div class="ide" style="margin-top:4px">'+esc(z.o.desc)+'</div>'+((z.o.acc||[]).length?'<div class="muted" style="margin-top:4px">Acciones: '+esc(z.o.acc.join(', '))+'</div>':'')+'</div>').join(''):'<p class="muted">Sin incidencias.</p>')+
     '<p class="row"><a class="btn sm sec" href="#g/'+g.id+'/blog" id="f-blog">📊 Participación en el blog</a><button class="btn sm" id="f-inc">➕ Registrar incidencia</button><button class="btn sm sec" id="f-incp">🖨️ Reporte de incidencias (para padres u orientación)</button></p>';
   h+='<h3>Observaciones</h3>'+listaObs(g,g.obs.filter(o=>o.aid===aid),false)+formObs(g,aid);
-  app.innerHTML=h;wireObs(g,aid);$("#f-baja").onclick=()=>{if(toggleBaja(g,x))render();};
+  app.innerHTML=h;wireObs(g,aid);
+  app.querySelectorAll('[data-nc]').forEach(b=>b.onclick=()=>{const p=+b.dataset.nc,L=new Set(x.nc||[]);const quitar=L.has(p);
+    if(!quitar&&!confirm('¿Marcar el parcial '+p+' como "No cursó" para '+x.nombre+'? Ese parcial no contará en su promedio ni en los reportes.'))return;
+    quitar?L.delete(p):L.add(p);const nv=[...L].sort();
+    alumnoEnHermanos(g,h2=>{const o=igualAl(h2,x);if(o){if(nv.length)o.nc=nv;else delete o.nc;}});if(nv.length)x.nc=nv;else delete x.nc;cambio();render();});$("#f-baja").onclick=()=>{if(toggleBaja(g,x))render();};
   $('#f-blog').onclick=()=>{partAbierto=aid;partF.q='';};
   $('#f-inc').onclick=()=>{incPre=aid;incEdit=null;location.hash='g/'+g.id+'/inc';};
   $('#f-incp').onclick=()=>imprimir(incReporteAlumno(g,aid),'Incidencias_'+archivoSeguro(x.nombre));
@@ -1997,7 +2021,7 @@ function vGrupoAjustes(g,head){
   app.querySelectorAll('[data-ab]').forEach(b=>b.onclick=()=>{const a=g.alumnos.find(k=>k.id===b.dataset.ab);
     alumnoEnHermanos(g,h=>{const o=igual(h,a);if(o){if(a.baja)delete o.baja;else o.baja=true;}});a.baja=!a.baja;if(!a.baja)delete a.baja;cambio();render();});
   importador('g',$('#g-mas'),g);
-  $('#g-addal').onclick=()=>{const ya=new Set(g.alumnos.map(a=>normal(a.nombre)));const n=limpiarNombres($('#g-mas').value).filter(x=>!ya.has(normal(x)));if(!n.length){toast('Esos alumnos ya están en el grupo');return;}n.forEach(x=>{const nu={id:uid(),nombre:x.toUpperCase()};g.alumnos.push(nu);ya.add(normal(x));
+  $('#g-addal').onclick=()=>{const ya=new Set(g.alumnos.map(a=>normal(a.nombre)));const n=limpiarNombres($('#g-mas').value).filter(x=>!ya.has(normal(x)));if(!n.length){toast('Esos alumnos ya están en el grupo');return;}const yaInicio=Object.keys(g.asis||{}).length>0||(g.acts||[]).length>0,pAct=pHoy(g);n.forEach(x=>{const nu={id:uid(),nombre:x.toUpperCase()};if(yaInicio){nu.alta=hoy();const nc=[];for(let q=1;q<pAct;q++)nc.push(q);if(nc.length)nu.nc=nc;}g.alumnos.push(nu);ya.add(normal(x));
     alumnoEnHermanos(g,h=>{if(!h.alumnos.some(k=>normal(k.nombre)===normal(x)))h.alumnos.push(Object.assign({},nu));});});
     cambio();toast(n.length+' alumnos agregados'+(hermanos(g).length?' en todas las asignaturas del grupo':''));render();};
   $('#g-del').onclick=()=>{if(confirm('¿Eliminar '+matNom(g.materia)+' del grupo '+g.nombre+' con todos sus datos (lista, calificaciones y observaciones de esa asignatura)? No se puede deshacer.')){S.grupos=S.grupos.filter(x=>x!==g);cambio();location.hash='';}};
