@@ -171,6 +171,13 @@ kbd{font:700 11px ui-monospace,monospace;border:1px solid #cbd5e1;border-bottom-
 body.locked main,body.locked header.top,body.locked #mnav{visibility:hidden}
 #lockov{position:fixed;inset:0;z-index:100;background:var(--board);display:grid;place-items:center;padding:20px}
 .lockc{background:var(--card);border-radius:18px;padding:26px 22px;width:min(360px,100%);text-align:center}
+.persw{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:inherit}
+.persw .perold{background:#fde68a;color:#7c4a03;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:4px}
+.sd-per{padding:4px 12px 0}.sd-per .persw{width:100%;text-align:left;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#fff;font-size:13px}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
+.modal-c{background:var(--card,#fff);border-radius:16px;padding:18px;max-width:460px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.perit{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card,#fff);border-radius:12px;padding:10px 12px;margin:6px 0;cursor:pointer;font:inherit;color:inherit}
+.perit.on{border:2px solid #1d3557;background:#eef3fb}
 .ahora{background:var(--card);border:2px solid var(--c);border-left-width:8px;border-radius:14px;padding:12px 14px;margin:6px 0}
 .gcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
 .graf{width:100%;height:auto;display:block}
@@ -265,7 +272,74 @@ const matNom=m=>MAT[m]?MAT[m].n:m;
 const matCol=m=>{if(MAT[m])return MAT[m].c;let h=0;for(const ch of String(m))h=(h*31+ch.charCodeAt(0))>>>0;return PALETA[h%PALETA.length];};
 const matCorto=m=>{const n=matNom(m),ws=n.split(/\s+/).filter(w=>w.length>3||/^[IVX]+$/.test(w));if(n.length<=18)return n;
   return ws.map(w=>/^[IVX]+$/.test(w)?' '+w:w[0].toUpperCase()).join('').trim();};
-const claveGrupo=g=>normal(g.nombre)+'|'+normal(g.semestre||'');
+const claveGrupo=g=>normal(g.nombre)+'|'+normal(g.semestre||'')+'|'+perG(g);
+/* ---------- ciclos escolares: Semestre A (agosto–enero) y Semestre B (febrero–julio) ---------- */
+const LSP='seg_rrm_per';
+function perDeFecha(f){const [y,m]=String(f).split('-').map(Number);if(!y||!m)return perDeFecha(hoy());if(m>=8)return y+'-'+(y+1)+'-A';if(m===1)return (y-1)+'-'+y+'-A';return (y-1)+'-'+y+'-B';}
+const perHoy=()=>perDeFecha(hoy());
+function primeraFecha(g){const F=[...Object.keys(g.asis||{}),...(g.acts||[]).map(a=>a.fecha).filter(Boolean)].sort();return F[0]||'';}
+const perG=g=>g.per||(g.per=perDeFecha((g.periodos&&g.periodos[1]&&g.periodos[1].ini)||primeraFecha(g)||hoy()));
+const perNom=k=>{const [a,b,x]=k.split('-');return 'Ciclo '+a+'-'+b+' · Semestre '+x;};
+const perCorto=k=>{const [a,b,x]=k.split('-');return a+'-'+b+' · Sem. '+x;};
+const perSig=k=>{const [a,b,x]=k.split('-').map((v,i)=>i<2?+v:v);return x==='A'?a+'-'+b+'-B':b+'-'+(b+1)+'-A';};
+const perCmp=(a,b)=>a.localeCompare(b);
+function periodosDisp(){const v=new Set(S.grupos.map(perG));v.add(perHoy());try{const x=localStorage.getItem(LSP);if(x)v.add(x);}catch(e){}return [...v].sort(perCmp).reverse();}
+function verPer(){let x=null;try{x=localStorage.getItem(LSP);}catch(e){}
+  if(x&&/^\d{4}-\d{4}-[AB]$/.test(x))return x;
+  const h=perHoy();if(!S.grupos.length||S.grupos.some(g=>perG(g)===h))return h;
+  return S.grupos.map(perG).sort(perCmp).pop();}
+function setPer(k){try{localStorage.setItem(LSP,k);}catch(e){}}
+const misGrupos=()=>{const k=verPer();return S.grupos.filter(g=>perG(g)===k);};
+function perChip(){const k=verPer(),act=k===perHoy();return '<button type="button" class="persw" data-persw="1" title="Cambiar de ciclo o semestre">📚 '+esc(perNom(k))+(act?'':' <span class="perold">'+(perCmp(k,perHoy())<0?'anterior':'próximo')+'</span>')+' ▾</button>';}
+function perAviso(){const k=verPer(),h=perHoy();if(k===h)return '';
+  return '<div class="note" style="margin:0 0 12px">Estás viendo el <b>'+esc(perNom(k))+'</b> ('+(perCmp(k,h)<0?'semestre anterior':'semestre próximo')+'). '+(S.grupos.some(g=>perG(g)===h)?'<a href="#" data-ir-per="'+h+'">Ir al semestre actual</a>':'')+'</div>';}
+function abrirPeriodos(){
+  if($('#perdlg'))return;const k=verPer(),P=periodosDisp(),sig=perSig(P[0]);
+  const n=p=>{const G=S.grupos.filter(g=>perG(g)===p),gr=new Set(G.map(g=>normal(g.nombre)));return gr.size?gr.size+' grupo'+(gr.size===1?'':'s')+' · '+G.length+' asignatura'+(G.length===1?'':'s'):'sin grupos';};
+  const o=document.createElement('div');o.id='perdlg';o.className='modal';
+  o.innerHTML='<div class="modal-c"><h3 style="margin-top:0">📚 Ciclos escolares</h3><p class="muted" style="margin-top:0">Elige qué semestre quieres ver. Los semestres anteriores se conservan completos para consultas y aclaraciones.</p>'+
+    P.map(p=>'<button type="button" class="perit'+(p===k?' on':'')+'" data-per="'+p+'"><b>'+esc(perNom(p))+'</b><span class="muted">'+(p===perHoy()?'Actual · ':'')+n(p)+'</span></button>').join('')+
+    '<hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><a class="btn" href="#semestre" id="per-nuevo">➡️ Iniciar el siguiente semestre</a><p class="muted" style="font-size:13px;margin:6px 0 0">Pasa tus grupos al '+esc(perNom(perSig(k)))+' con sus listas de alumnos.</p>'+
+    '<div style="text-align:right;margin-top:10px"><button class="btn sm sec" id="per-x">Cerrar</button></div></div>';
+  document.body.appendChild(o);const cerrar=()=>o.remove();
+  o.onclick=e=>{if(e.target===o)cerrar();};$('#per-x').onclick=cerrar;$('#per-nuevo').onclick=()=>cerrar();
+  o.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{setPer(b.dataset.per);cerrar();if(ruta()[0]==='g'||ruta()[0]==='a')location.hash='grupos';else render();toast(perNom(b.dataset.per));});
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-persw]');if(b){e.preventDefault();abrirPeriodos();return;}
+  const a=e.target.closest&&e.target.closest('[data-ir-per]');if(a){e.preventDefault();setPer(a.dataset.irPer);render();}});
+const masSem=x=>{const n=parseInt(x,10);return isNaN(n)?x:String(n+1)+String(x).slice(String(n).length);};
+const masGrupo=x=>String(x).replace(/^(\d+)/,(m,d)=>String(+d+1));
+function masMateria(m){const n=matNom(m),r=n.match(/^(.*\s)(I{1,3}|IV|V)$/);if(!r)return n;const R=['I','II','III','IV','V','VI'];const i=R.indexOf(r[2]);return i>=0&&i<5?r[1]+R[i+1]:n;}
+function vacioSemestre(){const k=verPer(),ant=periodosDisp().filter(p=>perCmp(p,k)<0&&S.grupos.some(g=>perG(g)===p))[0];
+  return '<div class="card empty-st"><p><b>El '+esc(perNom(k))+' todavía no tiene grupos.</b></p>'+(ant?'<p>Puedes pasar tus grupos del '+esc(perNom(ant))+' con sus listas de alumnos, o crear grupos nuevos.</p><div class="row" style="justify-content:center"><button class="btn" data-de-per="'+ant+'">➡️ Pasar mis grupos del '+esc(perCorto(ant))+'</button><a class="btn sec" href="#nuevo">+ Grupo nuevo</a></div>':'<a class="btn" href="#nuevo">+ Grupo nuevo</a>')+'</div>';}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-de-per]');if(!b)return;e.preventDefault();semDestino=verPer();setPer(b.dataset.dePer);location.hash='semestre';});
+let semDestino=null;   // semestre al que se pasan los grupos (si se eligió uno que no es el inmediato siguiente)
+function vSemestre(){
+  const de=verPer(),a=semDestino&&perCmp(semDestino,de)>0?semDestino:perSig(de);titulo('Iniciar '+perNom(a),true);
+  const base=[];const vis=new Set();S.grupos.filter(g=>perG(g)===de).sort((x,y)=>x.nombre.localeCompare(y.nombre,'es',{numeric:true})).forEach(g=>{const k=claveGrupo(g);if(!vis.has(k)){vis.add(k);base.push(g);}});
+  let h='<div class="card"><p style="margin-top:0">Vas a empezar el <b>'+esc(perNom(a))+'</b>. Tus grupos del '+esc(perNom(de))+' <b>no se borran</b>: quedan guardados y los consultas cuando quieras desde 📚.</p>'+
+    (base.length?'<p class="muted" style="margin-bottom:0">Marca los grupos que siguen contigo. Se crean con la misma lista de alumnos (sin los dados de baja), con el grupo y semestre siguientes y la asignatura que les darás. Pase de lista y calificaciones empiezan en blanco. Las fechas de los parciales se ponen aproximadas: corrígelas en cada grupo en <b>Alumnos → Datos del grupo</b>.</p>':'')+'</div>';
+  if(base.length){
+    h+='<datalist id="sm-mats">'+asignaturasUsadas().map(m=>'<option value="'+esc(m)+'">').join('')+'</datalist><div class="tw"><table><thead><tr><th></th><th>Antes</th><th>Grupo nuevo</th><th>Semestre</th><th>Asignatura que darás</th><th class="num">Alumnos</th></tr></thead><tbody>'+
+      base.map(g=>'<tr><td><input type="checkbox" data-sm="'+g.id+'" checked></td><td>'+esc(g.nombre)+' · Sem. '+esc(g.semestre||'—')+'<div class="muted" style="font-size:12px">'+[g,...hermanos(g)].map(x=>esc(matCorto(x.materia))).join(', ')+'</div></td>'+
+        '<td><input class="in" data-smn="'+g.id+'" value="'+esc(masGrupo(g.nombre))+'" style="width:90px"></td><td><input class="in" data-sms="'+g.id+'" value="'+esc(masSem(g.semestre||''))+'" style="width:70px"></td>'+
+        '<td><input class="in" data-smm="'+g.id+'" list="sm-mats" value="'+esc(masMateria(g.materia))+'" style="min-width:220px"></td><td class="num">'+activos(g).length+'</td></tr>').join('')+'</tbody></table></div>';
+  }
+  h+='<div class="row" style="margin-top:12px"><button class="btn" id="sm-ok">'+(base.length?'Crear grupos del nuevo semestre':'Empezar el semestre')+'</button><a class="btn sec" href="#grupos">Cancelar</a></div>'+
+    '<p class="muted" style="font-size:13px">¿Te llegan grupos nuevos? Después usa <b>+ Nuevo grupo o asignatura</b>. Si a un grupo le das dos asignaturas, agrégale la segunda con <b>+ Asignatura</b>.</p>';
+  app.innerHTML=h;
+  $('#sm-ok').onclick=()=>{
+    const sel=base.filter(g=>app.querySelector('[data-sm="'+g.id+'"]').checked);let n=0;
+    for(const g of sel){const nom=app.querySelector('[data-smn="'+g.id+'"]').value.trim()||g.nombre,sem=app.querySelector('[data-sms="'+g.id+'"]').value.trim();
+      let m=app.querySelector('[data-smm="'+g.id+'"]').value.trim().replace(/\s+/g,' ');if(!m){toast('Escribe la asignatura del grupo '+nom);return;}
+      for(const k in MAT)if(normal(MAT[k].n)===normal(m))m=k;
+      const ng={id:uid(),materia:m,nombre:nom,semestre:sem,parciales:g.parciales||3,periodos:nuevosPeriodos(a),pen:{},per:a,
+        alumnos:activos(g).map(x=>{const o={id:uid(),nombre:x.nombre};if(x.sx)o.sx=x.sx;return o;}),asis:{},acts:[],extra:{},obs:[],inc:[]};
+      if(g.waOrient)ng.waOrient=g.waOrient;
+      if(S.grupos.some(x=>perG(x)===a&&claveGrupo(x)===claveGrupo(ng)&&normal(matNom(x.materia))===normal(matNom(m))))continue;
+      S.grupos.push(ng);n++;}
+    semDestino=null;setPer(a);cambio();toast(n?n+' grupo'+(n===1?'':'s')+' listo'+(n===1?'':'s')+' en el '+perNom(a):'Listo: ya estás en el '+perNom(a));location.hash='grupos';};
+}
 const hermanos=g=>S.grupos.filter(x=>x!==g&&claveGrupo(x)===claveGrupo(g));
 function asignaturasUsadas(){const v=new Set(['Pensamiento Matemático I','Hoja de Cálculo Aplicada']);(S.grupos||[]).forEach(g=>v.add(matNom(g.materia)));return [...v].sort((a,b)=>a.localeCompare(b,'es'));}
 function alumnoEnHermanos(g,fn){   // aplica un cambio de la lista de alumnos a las demás asignaturas del mismo grupo
@@ -277,7 +351,10 @@ const nombreCmp=(a,b)=>a.nombre.localeCompare(b.nombre,'es',{sensitivity:'base'}
 const PLANTILLA_URL='';   // enlace "Hacer una copia" de la Hoja de Google plantilla
 const MAX_ACT=9, MAX_AL=45;   // espacios de tu formato de Excel
 const PERIODOS={1:{ini:'2026-09-01',fin:'2026-10-04'},2:{ini:'2026-10-05',fin:'2026-11-08'},3:{ini:'2026-11-09',fin:'2026-12-18'}};
-const nuevosPeriodos=()=>JSON.parse(JSON.stringify(PERIODOS));
+const nuevosPeriodos=per=>{   // fechas aproximadas de los parciales según el semestre (se corrigen en Datos del grupo)
+  if(!per)return JSON.parse(JSON.stringify(PERIODOS));const [a,b,x]=per.split('-');
+  return x==='A'?{1:{ini:a+'-09-01',fin:a+'-10-04'},2:{ini:a+'-10-05',fin:a+'-11-08'},3:{ini:a+'-11-09',fin:a+'-12-18'}}
+                :{1:{ini:b+'-02-02',fin:b+'-03-15'},2:{ini:b+'-03-16',fin:b+'-05-03'},3:{ini:b+'-05-04',fin:b+'-06-26'}};};
 const diaAntes=f=>{const [y,m,d]=f.split('-').map(Number);return iso(new Date(y,m-1,d-1));};
 const PEN0={tipo:'pct',v:80};
 
@@ -624,8 +701,8 @@ function tabsNuevo(g,t){
 }
 function vReportes(){
   titulo('📄 Reportes',true);
-  if(!S.grupos.length){app.innerHTML='<div class="card empty-st">Primero crea un grupo.</div>';return;}
-  const orden=[...S.grupos].sort((a,b)=>(a.nombre).localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
+  if(!misGrupos().length){app.innerHTML='<div class="card empty-st">Primero crea un grupo.</div>';return;}
+  const orden=[...misGrupos()].sort((a,b)=>(a.nombre).localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
   let gid=sessionStorage.getItem('rep_g');if(!orden.some(g=>g.id===gid))gid=orden[0].id;
   const g=grupo(gid),pp=pHoy(g);
   let h='<div class="card"><div class="row"><label class="f" style="margin:0">Grupo<select class="in" id="rp-g">'+orden.map(x=>'<option value="'+x.id+'"'+(x.id===gid?' selected':'')+'>'+esc(x.nombre)+' · '+esc(matNom(x.materia))+'</option>').join('')+'</select></label>'+
@@ -728,10 +805,10 @@ function wireRespaldos(){
 /* --- ⏰ horario --- */
 const DIAC=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
-function sesionesHoy(){const d=new Date().getDay(),L=[];S.grupos.forEach(g=>(g.horario||[]).forEach(s=>{if(+s.d===d)L.push({g,ini:s.ini,fin:s.fin});}));return L.sort((a,b)=>a.ini.localeCompare(b.ini));}
+function sesionesHoy(){const d=new Date().getDay(),L=[];misGrupos().forEach(g=>(g.horario||[]).forEach(s=>{if(+s.d===d)L.push({g,ini:s.ini,fin:s.fin});}));return L.sort((a,b)=>a.ini.localeCompare(b.ini));}
 function vHorario(){
   titulo('⏰ Mi horario',true);
-  const orden=[...S.grupos].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
+  const orden=[...misGrupos()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
   let h='<div class="card"><p class="muted" style="margin:0">Agrega a qué hora das clase a cada grupo. Con esto, el <b>Panel</b> te muestra la clase que te toca ahora, la siguiente (aunque sea mañana) y te avisa si te faltó pasar lista.</p></div>';
   h+=orden.map(g=>{const L=[...(g.horario||[])].sort((a,b)=>a.d-b.d||a.ini.localeCompare(b.ini));
     return '<div class="card" style="border-left:6px solid '+matCol(g.materia)+'"><b>'+esc(g.nombre)+' · '+esc(matNom(g.materia))+'</b>'+
@@ -745,7 +822,7 @@ function vHorario(){
     g.horario=(g.horario||[]).filter(s=>!(ds.includes(+s.d)&&s.ini===i));ds.forEach(d=>g.horario.push({d,ini:i,fin:f}));cambio();toast('Horario guardado');vHorario();});
   app.querySelectorAll('[data-hdel]').forEach(b=>b.onclick=()=>{const [gid,d,ini]=b.dataset.hdel.split('|'),g=grupo(gid);g.horario=(g.horario||[]).filter(s=>!(String(s.d)===d&&s.ini===ini));cambio();vHorario();});
 }
-function sesionesDia(d){const L=[];S.grupos.forEach(g=>(g.horario||[]).forEach(s=>{if(+s.d===d)L.push({g,ini:s.ini,fin:s.fin});}));return L.sort((a,b)=>a.ini.localeCompare(b.ini));}
+function sesionesDia(d){const L=[];misGrupos().forEach(g=>(g.horario||[]).forEach(s=>{if(+s.d===d)L.push({g,ini:s.ini,fin:s.fin});}));return L.sort((a,b)=>a.ini.localeCompare(b.ini));}
 function proximaClase(){   // siguiente clase en los próximos 7 días (después de hoy)
   const DN=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'],h=new Date().getDay();
   for(let k=1;k<=7;k++){const d=(h+k)%7,L=sesionesDia(d);if(L.length)return {s:L[0],et:k===1?'MAÑANA':DN[d].toUpperCase(),n:L.length,d};}
@@ -753,7 +830,7 @@ function proximaClase(){   // siguiente clase en los próximos 7 días (después
 function bloqueHoy(){
   const L=sesionesHoy(),ahora=hm();
   const cab='<div class="row" style="justify-content:space-between;align-items:center;margin:4px 0 2px"><h3 style="margin:0">⏰ Tu horario de hoy</h3><a href="#horario" style="font-size:14px;font-weight:700">Editar horario</a></div>';
-  if(!S.grupos.some(g=>(g.horario||[]).length))return '<div class="card row" style="justify-content:space-between"><span><b>⏰ Agrega tu horario</b><br><span class="muted">Así aquí te aparece la clase que te toca, la siguiente y si te faltó pasar lista.</span></span><a class="btn sm" href="#horario">Agregar</a></div>';
+  if(!misGrupos().some(g=>(g.horario||[]).length))return '<div class="card row" style="justify-content:space-between"><span><b>⏰ Agrega tu horario</b><br><span class="muted">Así aquí te aparece la clase que te toca, la siguiente y si te faltó pasar lista.</span></span><a class="btn sm" href="#horario">Agregar</a></div>';
   const cur=L.find(s=>s.ini<=ahora&&ahora<s.fin),sig=L.find(s=>s.ini>ahora),px=(!cur&&!sig)?proximaClase():null;
   const falta=L.filter((s,i)=>s.fin<=ahora&&!s.g.asis[hoy()]&&L.findIndex(x=>x.g===s.g)===i);
   const mins=t=>{const [H,M]=t.split(':').map(Number);return H*60+M;},dif=t=>{const m=mins(t)-mins(ahora);return m<60?m+' min':Math.floor(m/60)+' h '+(m%60?m%60+' min':'');};
@@ -839,18 +916,18 @@ function aplicarPanel(){
 }
 function pintaSide(){
   const sd=$('#side');if(!sd||!uiPanel())return;const r=ruta(),k=r[0]||'';
-  const orden=[...S.grupos].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
+  const orden=[...misGrupos()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
   const it=(h,ico,t,on)=>'<a href="#'+h+'"'+(on?' aria-current="page"':'')+'><span>'+ico+'</span>'+t+'</a>';
   sd.innerHTML='<div class="sd-brand"><b>Seguimiento</b><span>'+esc((S.perfil&&S.perfil.docente)||'Docente')+'</span></div>'+
     '<button type="button" class="sd-bus" id="sd-bus"><span>🔎 Buscar…</span><kbd>Ctrl K</kbd></button>'+
     '<nav class="sd-nav">'+it('','📊','Panel',k==='')+it('grupos','👥','Grupos',k==='grupos'||k==='nuevo')+it('blog','📢','Blogs',k==='blog')+it('reportes','📄','Reportes',k==='reportes')+it('horario','⏰','Horario',k==='horario')+it('ajustes','⚙️','Ajustes',k==='ajustes')+'</nav>'+
-    '<div class="sd-h">Mis grupos</div><nav class="sd-g">'+orden.map(g=>'<a href="#g/'+g.id+'/lista"'+((k==='g'||k==='a')&&r[1]===g.id?' aria-current="page"':'')+'><i style="background:'+matCol(g.materia)+'"></i>'+esc(g.nombre)+' <small>'+esc(matCorto(g.materia))+'</small></a>').join('')+'</nav>';
+    '<div class="sd-per">'+perChip()+'</div><div class="sd-h">Mis grupos</div><nav class="sd-g">'+orden.map(g=>'<a href="#g/'+g.id+'/lista"'+((k==='g'||k==='a')&&r[1]===g.id?' aria-current="page"':'')+'><i style="background:'+matCol(g.materia)+'"></i>'+esc(g.nombre)+' <small>'+esc(matCorto(g.materia))+'</small></a>').join('')+'</nav>';
   $('#sd-bus').onclick=abrirBuscador;
 }
 /* buscador universal */
 function accionesBuscador(){
   const A=[['📊 Panel',''],['👥 Grupos','grupos'],['📢 Blogs','blog'],['📄 Reportes','reportes'],['⏰ Mi horario','horario'],['⚙️ Ajustes','ajustes'],['➕ Nuevo grupo o asignatura','nuevo']].map(x=>({t:x[0],s:'Ir a',h:x[1]}));
-  S.grupos.forEach(g=>{const n=g.nombre+' · '+matCorto(g.materia);
+  misGrupos().forEach(g=>{const n=g.nombre+' · '+matCorto(g.materia);
     [['✅ Pasar lista','lista'],['📝 Calificaciones','calif'],['📈 Avance','avance'],['⚠️ Incidencias','inc'],['👤 Alumnos','alumnos']].forEach(x=>A.push({t:x[0]+' · '+n,s:'Grupo',h:'g/'+g.id+'/'+x[1]}));
     activos(g).forEach(a=>A.push({t:a.nombre,s:n,h:'a/'+g.id+'/'+a.id,al:1}));});
   return A;
@@ -875,7 +952,7 @@ document.addEventListener('keydown',e=>{if(!uiPanel()||bloqueado)return;if((e.ct
 function abrirRapidas(){
   if($('#rap')){$('#rap').remove();return;}
   const L=sesionesHoy(),ahora=hm(),cur=L.find(s=>s.ini<=ahora&&ahora<s.fin)||L.find(s=>s.ini>ahora);
-  const orden=[...S.grupos].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true}));
+  const orden=[...misGrupos()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true}));
   const o=document.createElement('div');o.id='rap';
   o.innerHTML='<div class="rap-c"><b style="font-size:17px">Acción rápida</b>'+(cur?'<p class="muted" style="margin:2px 0 8px">Tu clase de '+(cur.ini<=ahora?'ahora':'las '+esc(cur.ini))+': <b>'+esc(cur.g.nombre)+' · '+esc(matCorto(cur.g.materia))+'</b></p>':'')+
     '<div class="rap-a"><button type="button" data-ra="lista">✅<span>Pasar lista</span></button><button type="button" data-ra="inc">⚠️<span>Incidencia</span></button><button type="button" data-ra="calif">📝<span>Calificar</span></button><button type="button" data-ra="alumnos">👤<span>Alta / baja</span></button><button type="button" data-ra="blog">📢<span>Aviso en blog</span></button><button type="button" data-ra="bus">🔎<span>Buscar</span></button></div>'+
@@ -884,7 +961,7 @@ function abrirRapidas(){
   o.onclick=e=>{if(e.target===o)o.remove();};
   o.querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{acc=b.dataset.ra;
     if(acc==='blog'){o.remove();location.hash='blog';return;}if(acc==='bus'){o.remove();abrirBuscador();return;}
-    if(S.grupos.length===1){o.remove();location.hash='g/'+S.grupos[0].id+'/'+acc;return;}
+    if(misGrupos().length===1){o.remove();location.hash='g/'+misGrupos()[0].id+'/'+acc;return;}
     o.querySelectorAll('[data-ra]').forEach(x=>x.classList.toggle('on',x===b));$('#rap-g').hidden=false;});
   o.querySelectorAll('[data-rg]').forEach(b=>b.onclick=()=>{if(!acc)return;o.remove();location.hash='g/'+b.dataset.rg+'/'+acc;});
 }
@@ -899,9 +976,11 @@ function vPanel(){
   const dias=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],mes=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   const doc=(S.perfil&&S.perfil.docente)||'';
   let h='<div class="pn-hero"><div><div class="pn-f">'+dias[d.getDay()]+' '+d.getDate()+' de '+mes[d.getMonth()]+'</div><h2>'+saludo+(doc?', '+esc(doc.split(' ').slice(0,2).join(' ')):'')+'</h2></div><button type="button" class="pn-bus" id="pn-bus">🔎 Buscar alumno, grupo o acción…<kbd>Ctrl K</kbd></button></div>';
+  h+='<div class="row" style="margin:-4px 0 12px">'+perChip()+'</div>'+perAviso();
   if(!C.url)h+='<div class="card" style="background:var(--warn)"><b>Tus datos se guardan solo en este equipo.</b> <a href="#ajustes">Conecta tu Hoja de Google</a>.</div>';
-  if(!S.grupos.length){app.innerHTML=h+'<div class="card empty-st"><p><b>Todavía no tienes grupos.</b></p><a class="btn" href="#nuevo">Crear mi primer grupo</a></div>';$('#pn-bus').onclick=abrirBuscador;return;}
-  const orden=[...S.grupos].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
+  if(!misGrupos().length&&S.grupos.length){app.innerHTML=h+vacioSemestre();$('#pn-bus').onclick=abrirBuscador;return;}
+  if(!misGrupos().length){app.innerHTML=h+'<div class="card empty-st"><p><b>Todavía no tienes grupos.</b></p><a class="btn" href="#nuevo">Crear mi primer grupo</a></div>';$('#pn-bus').onclick=abrirBuscador;return;}
+  const orden=[...misGrupos()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
   const riesgo=[];let incAb=0,sA=0,sT=0,proms=[];
   const info=orden.map(g=>{const al=activos(g),p=pHoy(g),w=semanasAsis(g,8);let nr=0,ps=[];
     al.forEach(a=>{const z=alertas(g,a.id);if(z.length){nr++;riesgo.push([g,a,z]);}const c=calif(g,a.id,p);if(esNum(c.fin))ps.push(c.fin);});
@@ -1024,7 +1103,9 @@ async function descargarWordOrientacion(g,p){
   toast('Reporte de Word descargado');
 }
 function render(){
-  const r=ruta();estado();marcarNav();pintaSide();
+  const r=ruta();
+  if((r[0]==='g'||r[0]==='a')&&grupo(r[1])&&perG(grupo(r[1]))!==verPer())setPer(perG(grupo(r[1])));   // al abrir un grupo de otro semestre, se cambia a ese semestre
+  estado();marcarNav();pintaSide();
   if(!r[0]&&uiPanel())return vPanel();
   if(r[0]==='horario')return vHorario();
   if(r[0]==='reportes')return vReportes();
@@ -1034,6 +1115,7 @@ function render(){
   if(r[0]==='ajustes')return vAjustes();
   if(r[0]==='blog')return vBlogDoc(r[1]);
   if(r[0]==='nuevo')return vNuevo(r[1]&&grupo(r[1]));
+  if(r[0]==='semestre')return vSemestre();
   vInicio();
 }
 
@@ -1044,9 +1126,10 @@ function vInicio(){
   if(!C.url)h+='<div class="card" style="background:var(--warn)"><b>Tus datos se guardan solo en este equipo.</b> Conecta tu Hoja de Google para verlos también en el celular y la computadora. <a href="#ajustes">Conectar</a></div>';
   if(instalar&&!instalada())h+='<div class="card row" style="justify-content:space-between;background:#e8f3ec"><span><b>Instala la app</b> en este equipo: ícono propio, pantalla completa y abre sin internet.</span><button class="btn sm xl" id="i-inst">📲 Instalar</button></div>';
   h+='<a class="card row" href="#blog" style="justify-content:space-between;text-decoration:none;color:inherit;border-left:6px solid #2563eb"><span><b>📢 Blogs de tus asignaturas</b><br><span class="muted">Avisos, fechas de evaluación, materiales y temas de PM I, PM II y Hoja de Cálculo.</span></span><span class="btn sm">Abrir</span></a>';
-  h+='<div class="row" style="justify-content:space-between"><h2>Mis grupos</h2><a class="btn sm" href="#nuevo">+ Nuevo grupo o asignatura</a></div>';
-  if(!S.grupos.length){app.innerHTML=h+'<div class="card empty-st"><p><b>Todavía no tienes grupos.</b></p><p>Crea uno, elige su asignatura e importa o pega la lista de tus alumnos.</p><p class="muted">¿Es tu primera vez? Revisa <a href="#ajustes">⚙ Primeros pasos</a> para guardar tus datos en tu propia Hoja de Google.</p><a class="btn" href="#nuevo">Crear mi primer grupo</a></div>';return;}
-  const orden=[...S.grupos].sort((a,b)=>(a.nombre+'|'+(a.semestre||'')).localeCompare(b.nombre+'|'+(b.semestre||''),'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
+  h+='<div class="row" style="justify-content:space-between;align-items:center"><h2>Mis grupos</h2><span class="row" style="gap:6px">'+perChip()+'<a class="btn sm" href="#nuevo">+ Nuevo grupo o asignatura</a></span></div>'+perAviso();
+  if(!misGrupos().length&&S.grupos.length){app.innerHTML=h+vacioSemestre();return;}
+  if(!misGrupos().length){app.innerHTML=h+'<div class="card empty-st"><p><b>Todavía no tienes grupos.</b></p><p>Crea uno, elige su asignatura e importa o pega la lista de tus alumnos.</p><p class="muted">¿Es tu primera vez? Revisa <a href="#ajustes">⚙ Primeros pasos</a> para guardar tus datos en tu propia Hoja de Google.</p><a class="btn" href="#nuevo">Crear mi primer grupo</a></div>';return;}
+  const orden=[...misGrupos()].sort((a,b)=>(a.nombre+'|'+(a.semestre||'')).localeCompare(b.nombre+'|'+(b.semestre||''),'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
   const riesgo=[];let clave=null;
   for(const g of orden){
     if(claveGrupo(g)!==clave){if(clave!==null)h+='</div>';clave=claveGrupo(g);
@@ -1069,7 +1152,7 @@ function vInicio(){
 
 function vNuevo(base){
   titulo(base?'Nueva asignatura':'Nuevo grupo',true);
-  const grupos=[];const vis=new Set();S.grupos.forEach(g=>{const k=claveGrupo(g);if(!vis.has(k)){vis.add(k);grupos.push(g);}});
+  const grupos=[];const vis=new Set();misGrupos().forEach(g=>{const k=claveGrupo(g);if(!vis.has(k)){vis.add(k);grupos.push(g);}});
   app.innerHTML='<div class="card"><label class="f" for="n-mat">Asignatura</label><input class="in" id="n-mat" list="n-mats" placeholder="Escribe o elige, ej. Pensamiento Matemático I" autocomplete="off"><datalist id="n-mats">'+asignaturasUsadas().map(m=>'<option value="'+esc(m)+'">').join('')+'</datalist>'+
   (grupos.length?'<label class="f" for="n-base">¿Para qué grupo?</label><select class="in" id="n-base"><option value="">Grupo nuevo (con su lista de alumnos)</option>'+grupos.map(g=>'<option value="'+g.id+'"'+(base&&claveGrupo(base)===claveGrupo(g)?' selected':'')+'>Grupo '+esc(g.nombre)+(g.semestre?' · Sem. '+esc(g.semestre):'')+' — usa sus '+activos(g).length+' alumnos</option>').join('')+'</select>':'')+
   '<div id="n-nuevo"><div class="row"><div style="flex:1;min-width:120px"><label class="f" for="n-nom">Grupo</label><input class="in" id="n-nom" placeholder="Ej. 1-2"></div><div style="flex:1;min-width:120px"><label class="f" for="n-sem">Semestre</label><input class="in" id="n-sem" placeholder="Ej. 1" inputmode="numeric"></div></div>'+
@@ -1085,13 +1168,13 @@ function vNuevo(base){
     const bid=$('#n-base')&&$('#n-base').value,b=bid&&grupo(bid);
     if(b){
       if([b,...hermanos(b)].some(x=>normal(matNom(x.materia))===normal(matNom(m)))){toast('Ese grupo ya tiene esa asignatura');return;}
-      const g={id:uid(),materia:m,nombre:b.nombre,semestre:b.semestre||'',parciales:b.parciales,periodos:JSON.parse(JSON.stringify(b.periodos)),pen:{},
+      const g={id:uid(),materia:m,nombre:b.nombre,semestre:b.semestre||'',per:perG(b),parciales:b.parciales,periodos:JSON.parse(JSON.stringify(b.periodos)),pen:{},
         alumnos:b.alumnos.map(a=>Object.assign({},a)),asis:{},acts:[],extra:{},obs:[],inc:[]};
       if(b.waOrient)g.waOrient=b.waOrient;
       S.grupos.push(g);cambio();toast('Asignatura agregada al grupo '+b.nombre);location.hash='g/'+g.id+'/lista';return;
     }
     const nom=$('#n-nom').value.trim();if(!nom){toast('Escribe el grupo');return;}
-    const g={id:uid(),materia:m,nombre:nom,semestre:$('#n-sem').value.trim(),parciales:3,periodos:nuevosPeriodos(),pen:{},
+    const g={id:uid(),materia:m,nombre:nom,semestre:$('#n-sem').value.trim(),per:verPer(),parciales:3,periodos:nuevosPeriodos(verPer()),pen:{},
       alumnos:limpiarNombres($('#n-al').value).map(n=>({id:uid(),nombre:n.toUpperCase()})),asis:{},acts:[],extra:{},obs:[],inc:[]};
     if(hermanos(g).some(x=>normal(matNom(x.materia))===normal(matNom(m)))){toast('Ya existe ese grupo con esa asignatura');return;}
     S.grupos.push(g);cambio();toast('Grupo creado');location.hash='g/'+g.id+'/lista';
@@ -1165,8 +1248,8 @@ function vCalif(g,head){
     RR.map((r,i)=>'<div class="prow prow2"><input class="in rnom" data-rn="'+i+'" value="'+esc(r.nombre)+'" aria-label="Nombre del rubro" style="color:'+col(i)+'" title="'+TIPOS_R[r.tipo]+'"><input type="range" id="c-r'+i+'" min="0" max="100" step="5" value="'+r.peso+'" style="accent-color:'+col(i)+'" aria-label="% de '+esc(r.nombre)+'"><input class="ninp" id="c-n'+i+'" inputmode="numeric" value="'+r.peso+'" aria-label="% de '+esc(r.nombre)+'" style="width:56px"><span>%</span>'+(RR.length>1?'<button class="btn sm sec rdel" data-rd="'+i+'" aria-label="Quitar '+esc(r.nombre)+'" title="Quitar rubro">✕</button>':'<span></span>')+'</div>'+(r.tipo==='examen'?'<div class="muted rtipo">Examen</div>':'<div class="rtipo"><select class="in" data-rt="'+i+'" aria-label="Tipo de '+esc(r.nombre)+'" style="width:auto;padding:2px 6px;font-size:12px"><option value="lista"'+(r.tipo==='lista'?' selected':'')+'>Varias actividades (1, 2, 3…)</option><option value="unico"'+(r.tipo==='unico'?' selected':'')+'>Una calificación por alumno</option></select></div>')).join('')+
     '<details id="r-addw" style="margin-top:8px"><summary>+ Agregar rubro</summary><div class="row" style="margin-top:8px"><input class="in" id="r-nom" placeholder="Ej. Exposición, Tareas, Portafolio" style="flex:2;min-width:160px"><select class="in" id="r-tipo" style="flex:1;min-width:160px"><option value="unico">Una calificación por alumno</option><option value="lista">Varias actividades</option>'+(rubExam(g,p)?'':'<option value="examen">Examen</option>')+'</select><button class="btn sm" id="r-add">Agregar</button></div><p class="muted" style="margin:4px 0 0">Empieza en 0 %: después mueve su deslizador.</p></details>'+
     (g.parciales>1?'<p style="margin:8px 0 0"><button class="btn sm sec" id="r-copia">Usar estos rubros en los demás parciales</button></p>':'')+
-    (S.grupos.length>1?'<details style="margin-top:8px"><summary>Copiar estos rubros a otros grupos</summary><p class="muted" style="margin:6px 0">Se copian los rubros y porcentajes de los '+g.parciales+' parciales de este grupo. Lo ya capturado no se borra.</p>'+
-      [...S.grupos].filter(x=>x!==g).sort((a,b)=>(normal(matNom(a.materia))===normal(matNom(g.materia))?0:1)-(normal(matNom(b.materia))===normal(matNom(g.materia))?0:1)||a.nombre.localeCompare(b.nombre,'es',{numeric:true}))
+    (misGrupos().length>1?'<details style="margin-top:8px"><summary>Copiar estos rubros a otros grupos</summary><p class="muted" style="margin:6px 0">Se copian los rubros y porcentajes de los '+g.parciales+' parciales de este grupo. Lo ya capturado no se borra.</p>'+
+      [...misGrupos()].filter(x=>x!==g).sort((a,b)=>(normal(matNom(a.materia))===normal(matNom(g.materia))?0:1)-(normal(matNom(b.materia))===normal(matNom(g.materia))?0:1)||a.nombre.localeCompare(b.nombre,'es',{numeric:true}))
       .map(x=>'<label class="row" style="gap:6px;margin:4px 0;font-weight:600"><input type="checkbox" data-gdst="'+x.id+'"'+(normal(matNom(x.materia))===normal(matNom(g.materia))?' checked':'')+'> Grupo '+esc(x.nombre)+' <span class="muted">· '+esc(matNom(x.materia))+'</span></label>').join('')+
       '<p style="margin:8px 0 0"><button class="btn sm" id="r-grupos">Copiar a los grupos marcados</button></p></details>':'')+
     '<p class="muted" style="margin:6px 0 0">Siempre suman 100: al mover un rubro se ajusta '+(rubExam(g,p)?'el '+esc(rubExam(g,p).nombre):'el último')+'. Toca un nombre para cambiarlo.</p>'+
@@ -1504,7 +1587,7 @@ function vBlogDoc(asig){
   asig=BLOGS[asig]?asig:(sessionStorage.getItem('blog_asig')||'PM1');if(!BLOGS[asig])asig='PM1';
   try{sessionStorage.setItem('blog_asig',asig);}catch(e){}
   if(blogAsig!==asig){blogEst=null;blogPart=null;blogEd=null;matEd=null;blogAsig=asig;}
-  const B=BLOGS[asig],G=S.grupos.filter(g=>g.materia===B.mat||matNom(g.materia)===B.n);
+  const B=BLOGS[asig],G=misGrupos().filter(g=>g.materia===B.mat||matNom(g.materia)===B.n);
   titulo('📢 Blogs',true);
   app.innerHTML='<nav class="tabs" aria-label="Blog">'+Object.keys(BLOGS).map(k=>'<a class="tab" href="#blog/'+k+'"'+(k===asig?' aria-current="page"':'')+'>'+BLOGS[k].corto+'</a>').join('')+'</nav>'+
     '<div class="card"><p class="muted" style="margin:0">Avisos, fechas, materiales y temas del blog de <b>'+B.n+'</b>. Lo que guardes aparece en el blog en uno o dos minutos.</p><p class="row" style="margin:10px 0 0"><a class="btn sm" href="'+B.url+'?vista=profe" target="_blank" rel="noopener">👁 Ver cómo queda el blog</a><span class="muted" style="font-size:13px">Lo ves como alumno, sin registrarte y sin que se cuente nada.</span></p>'+
@@ -1997,7 +2080,7 @@ function vFicha(g,aid){
 /* --- ajustes del grupo --- */
 function vGrupoAjustes(g,head){
   const al=[...g.alumnos].sort(nombreCmp);
-  let h=head+'<div class="card"><h3 style="margin-top:0">Datos del grupo</h3><div class="row"><div style="flex:1;min-width:120px"><label class="f" for="g-nom">Grupo</label><input class="in" id="g-nom" value="'+esc(g.nombre)+'"></div><div style="flex:1;min-width:120px"><label class="f" for="g-sem">Semestre</label><input class="in" id="g-sem" value="'+esc(g.semestre||'')+'"></div></div>'+
+  let h=head+'<div class="card"><h3 style="margin-top:0">Datos del grupo</h3><div class="row"><div style="flex:1;min-width:120px"><label class="f" for="g-nom">Grupo</label><input class="in" id="g-nom" value="'+esc(g.nombre)+'"></div><div style="flex:1;min-width:120px"><label class="f" for="g-sem">Semestre</label><input class="in" id="g-sem" value="'+esc(g.semestre||'')+'"></div><div style="flex:2;min-width:220px"><label class="f" for="g-per">Ciclo escolar</label><select class="in" id="g-per">'+(()=>{const P=new Set(periodosDisp());P.add(perSig(periodosDisp()[0]));const a=perG(g),y=+a.split('-')[0];[y-1,y].forEach(x=>{P.add(x+'-'+(x+1)+'-A');P.add(x+'-'+(x+1)+'-B');});return [...P].sort(perCmp).reverse().map(p=>'<option value="'+p+'"'+(p===a?' selected':'')+'>'+esc(perNom(p))+'</option>').join('');})()+'</select></div></div>'+
     '<label class="f" for="g-wa">WhatsApp de orientación de este grupo (opcional)</label><input class="in" id="g-wa" inputmode="tel" placeholder="10 dígitos, ej. 7221234567" value="'+esc(g.waOrient||'')+'"><p class="muted" style="margin:4px 0 0">Si lo dejas vacío, WhatsApp te deja elegir el contacto al enviar el reporte.</p>'+
     '<h3>Periodo de cada parcial</h3><p class="muted">El pase de lista, las faltas y las alertas se cuentan según estas fechas.</p>';
   for(let p=1;p<=g.parciales;p++){const r=g.periodos[p]||{};h+='<div class="row" style="margin-bottom:6px"><b style="min-width:80px">Parcial '+p+'</b><span>del</span><input type="date" class="in" data-pi="'+p+'" value="'+esc(r.ini||'')+'" style="width:auto" aria-label="Inicio del parcial '+p+'"><span>al</span><input type="date" class="in" data-pf="'+p+'" value="'+esc(r.fin||'')+'" style="width:auto" aria-label="Fin del parcial '+p+'"></div>';}
@@ -2007,6 +2090,7 @@ function vGrupoAjustes(g,head){
   h+='<div class="card"><h3 style="margin-top:0">Eliminar esta asignatura</h3><p class="muted">Borra '+esc(matNom(g.materia))+' de este grupo con toda su información'+(hermanos(g).length?'; las demás asignaturas del grupo no se tocan':'')+'. Descarga un respaldo antes.</p><button class="btn sm danger" id="g-del">Eliminar</button></div>';
   app.innerHTML=h;
   $('#g-nom').onchange=e=>{const v=e.target.value.trim();if(v){hermanos(g).forEach(h=>h.nombre=v);g.nombre=v;cambio();titulo('Grupo '+g.nombre+(g.semestre?' · Semestre '+g.semestre:''),true);}};
+  $('#g-per').onchange=e=>{const v=e.target.value;if(!confirm('¿Mover el grupo '+g.nombre+(hermanos(g).length?' (con todas sus asignaturas)':'')+' al '+perNom(v)+'?')){e.target.value=perG(g);return;}hermanos(g).forEach(h=>h.per=v);g.per=v;setPer(v);cambio();render();toast('Grupo movido al '+perNom(v));};
   $('#g-sem').onchange=e=>{const v=e.target.value.trim();hermanos(g).forEach(h=>h.semestre=v);g.semestre=v;cambio();};
   $('#g-wa').onchange=e=>{const v=e.target.value.replace(/[^\d+]/g,'');if(v&&v.replace(/\D/g,'').length<10){toast('Escribe el número a 10 dígitos');return;}g.waOrient=v;if(!v)delete g.waOrient;cambio();toast(v?'Número de orientación guardado':'Número quitado');};
   app.querySelectorAll('[data-pi],[data-pf]').forEach(i=>i.onchange=()=>{const p=i.dataset.pi||i.dataset.pf;const r=g.periodos[p]=g.periodos[p]||{ini:'',fin:''};
