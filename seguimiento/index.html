@@ -171,6 +171,7 @@ kbd{font:700 11px ui-monospace,monospace;border:1px solid #cbd5e1;border-bottom-
 body.locked main,body.locked header.top,body.locked #mnav{visibility:hidden}
 #lockov{position:fixed;inset:0;z-index:100;background:var(--board);display:grid;place-items:center;padding:20px}
 .lockc{background:var(--card);border-radius:18px;padding:26px 22px;width:min(360px,100%);text-align:center}
+.esl{display:grid;gap:6px}.esi{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 12px;cursor:pointer}.esi:has(input:checked){border:2px solid #1d3557;background:#eef3fb}
 .persw{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:inherit}
 .persw .perold{background:#fde68a;color:#7c4a03;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:4px}
 .sd-per{padding:4px 12px 0}.sd-per .persw{width:100%;text-align:left;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#fff;font-size:13px}
@@ -691,9 +692,9 @@ function aplicarUi(){
 function marcarNav(){const m=$('#mnav');if(!m)return;const r=ruta()[0]||'';
   const k=r==='g'||r==='a'||r==='nuevo'||r==='grupos'?'grupos':r==='blog'?'blog':r==='reportes'?'reportes':r==='ajustes'?'x':'';
   m.querySelectorAll('a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.m===k));}
-const SUB={califs:[['calif','Concentrado'],['avance','📈 Avance del grupo'],['insignias','⭐ Insignias → extra']],conducta:[['inc','Incidencias'],['notas','Observaciones']],alumnos:[['alumnos','Lista, altas y bajas'],['grupo','Datos del grupo']]};
+const SUB={califs:[['calif','Concentrado'],['escala','⚖️ Escala de evaluación'],['avance','📈 Avance del grupo'],['insignias','⭐ Insignias → extra']],conducta:[['inc','Incidencias'],['notas','Observaciones']],alumnos:[['alumnos','Lista, altas y bajas'],['grupo','Datos del grupo']]};
 function tabsNuevo(g,t){
-  const P=[['lista','Asistencia',['lista']],['calif','Calificaciones',['calif','avance','insignias'],'califs'],['inc','Conducta',['inc','notas'],'conducta'],['blog','Blog',['blog']],['alumnos','Alumnos',['alumnos','grupo'],'alumnos'],['rep','📄 Reportes',['rep','formato']]];
+  const P=[['lista','Asistencia',['lista']],['calif','Calificaciones',['calif','escala','avance','insignias'],'califs'],['inc','Conducta',['inc','notas'],'conducta'],['blog','Blog',['blog']],['alumnos','Alumnos',['alumnos','grupo'],'alumnos'],['rep','📄 Reportes',['rep','formato']]];
   const act=P.find(x=>x[2].includes(t))||P[0];
   let h='<nav class="tabs" aria-label="Secciones del grupo">'+P.map(x=>'<a class="tab" href="#g/'+g.id+'/'+x[0]+'"'+(x===act?' aria-current="page"':'')+'>'+x[1]+'</a>').join('')+'</nav>';
   if(act[3])h+='<nav class="subtabs" aria-label="'+act[1]+'">'+SUB[act[3]].map(x=>'<a href="#g/'+g.id+'/'+x[0]+'"'+(x[0]===t?' aria-current="page"':'')+'>'+x[1]+'</a>').join('')+'</nav>';
@@ -1200,6 +1201,7 @@ function vGrupo(g,t){
   if(t==='inc')return vInc(g,head);
   if(t==='grupo')return vGrupoAjustes(g,head);
   if(t==='rep')return vRepGrupo(g,head);
+  if(t==='escala')return vEscala(g,head);
   if(t==='formato')return vFormato(g,head);
   vLista(g,head);
 }
@@ -2158,6 +2160,65 @@ table.fmt td.fmt-prov{color:#6b7280;font-style:italic;font-weight:600}
 table.fmt tr.fmt-nc td{color:#6b7280;background:#f3f4f6}
 table.fmt tbody tr:nth-child(even) td:not(.fmt-emp):not(.fmt-fin){background:#fafafa}`;
 document.head.insertAdjacentHTML('beforeend','<style>'+FMT_CSS+'</style>');
+/* --- ⚖️ escalas de evaluación: rubros y porcentajes guardados una vez y aplicados a varios grupos --- */
+const ESC_BASE=[
+  {id:'b7030',nombre:'Actividades 70 · Examen 30',base:1,r:[{id:'act',nombre:'Actividades',tipo:'lista',peso:70},{id:'exam',nombre:'Examen',tipo:'examen',peso:30}]},
+  {id:'b502030',nombre:'Actividades 50 · Prácticas 20 · Examen 30',base:1,r:[{id:'act',nombre:'Actividades',tipo:'lista',peso:50},{id:'esc-pr',nombre:'Prácticas',tipo:'lista',peso:20},{id:'exam',nombre:'Examen',tipo:'examen',peso:30}]},
+  {id:'b4020',nombre:'Actividades 40 · Proyecto PAEC 20 · Examen 40',base:1,r:[{id:'act',nombre:'Actividades',tipo:'lista',peso:40},{id:'paec',nombre:'Proyecto PAEC',tipo:'unico',peso:20},{id:'exam',nombre:'Examen',tipo:'examen',peso:40}]}];
+const escalas=()=>[...(S.escalas||[]),...ESC_BASE];
+const resumenR=R=>R.filter(r=>r.peso>0).map(r=>r.nombre+' '+r.peso+'%').join(' · ');
+const firmaR=R=>JSON.stringify(R.filter(r=>r.peso>0).map(r=>[normal(r.nombre),r.tipo,r.peso]));
+const mismaR=(A,B)=>firmaR(A)===firmaR(B);
+function escalaDeGrupo(g){const R1=rubros(g,1);for(let q=2;q<=g.parciales;q++)if(!mismaR(R1,rubros(g,q)))return null;return escalas().find(e=>mismaR(e.r,R1))||{nombre:null,r:R1};}
+function aplicarEscala(e,d,ps){   // aplica la escala e a los parciales ps del grupo d. Devuelve avisos de lo que no se pudo
+  const src={rub:{}},no=[];
+  ps.forEach(q=>{const V=rubros(d,q);
+    src.rub[q]=e.r.map(r=>{const m=V.find(x=>normal(x.nombre)===normal(r.nombre)&&x.tipo===r.tipo)||(r.tipo==='examen'?V.find(x=>x.tipo==='examen'):null);
+      return Object.assign({},r,{id:m?m.id:(r.tipo==='examen'?'exam':(r.id&&!V.some(x=>x.id===r.id)?r.id:uid()))});});
+    const m=copiarRubros(src,d,q,q);if(m)no.push('Grupo '+d.nombre+' · '+matCorto(d.materia)+' · Parcial '+q+': '+m);});
+  return no;}
+function vEscala(g,head){
+  const P=[...Array(g.parciales)].map((_,i)=>i+1),Rs=P.map(q=>rubros(g,q)),act=escalaDeGrupo(g);
+  const nombres=[];Rs.forEach(R=>R.forEach(r=>{if(r.peso>0&&!nombres.some(n=>normal(n)===normal(r.nombre)))nombres.push(r.nombre);}));
+  const tipoDe=n=>{for(const R of Rs){const r=R.find(x=>normal(x.nombre)===normal(n));if(r)return r.tipo;}return 'lista';};
+  const celda=(R,n)=>{const r=R.find(x=>normal(x.nombre)===normal(n));return r&&r.peso?r.peso+'%':'—';};
+  let h=head+'<div class="card"><h3 style="margin-top:0">⚖️ Escala de evaluación de este grupo</h3>'+
+    (act&&act.nombre?'<p style="margin-top:0">Usa la escala <b>'+esc(act.nombre)+'</b> en '+(g.parciales>1?'los '+g.parciales+' parciales':'el parcial')+'.</p>'
+      :act?'<p style="margin-top:0">Todos los parciales tienen los mismos rubros: <b>'+esc(resumenR(act.r))+'</b>.</p>'
+      :'<p style="margin-top:0" class="muted">Los parciales tienen rubros o porcentajes distintos.</p>')+
+    '<div class="tw"><table><thead><tr><th>Rubro</th><th>Cómo se califica</th>'+P.map(q=>'<th class="num">Parcial '+q+'</th>').join('')+'</tr></thead><tbody>'+
+    nombres.map(n=>'<tr><td><b>'+esc(n)+'</b></td><td class="muted">'+esc(TIPOS_R[tipoDe(n)])+'</td>'+Rs.map(R=>'<td class="num">'+celda(R,n)+'</td>').join('')+'</tr>').join('')+
+    '<tr><td colspan="2"><b>Total</b></td>'+Rs.map(R=>'<td class="num"><b>'+R.reduce((t,r)=>t+r.peso,0)+'%</b></td>').join('')+'</tr></tbody></table></div>'+
+    '<div class="row" style="margin-top:10px"><a class="btn sm sec" href="#g/'+g.id+'/calif">✏️ Ajustar a mano en Concentrado</a><button class="btn sm sec" id="es-pr">🖨️ Imprimir para alumnos</button></div></div>';
+  const E=escalas(),otros=misGrupos().filter(x=>x!==g).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
+  h+='<div class="card"><h3 style="margin-top:0">Aplicar una escala</h3><p class="muted" style="margin-top:0">Elige la escala y a qué grupos y parciales se aplica, todo de una vez. Lo ya capturado no se borra: las actividades pasan al rubro del mismo nombre.</p>'+
+    '<div class="esl">'+E.map((e,i)=>'<label class="esi"><input type="radio" name="es-sel" value="'+e.id+'"'+(i===0?' checked':'')+'><span style="flex:1"><b>'+esc(e.nombre)+'</b><br><span class="muted" style="font-size:13px">'+esc(resumenR(e.r))+'</span></span>'+(e.base?'<span class="chip">Base</span>':'<button type="button" class="btn sm sec" data-esdel="'+e.id+'" title="Borrar esta escala">✕</button>')+'</label>').join('')+'</div>'+
+    '<p style="margin:12px 0 4px;font-weight:700">¿A qué grupos?</p><label class="row" style="gap:6px;font-weight:600"><input type="checkbox" data-esg="'+g.id+'" checked> Este grupo ('+esc(g.nombre)+' · '+esc(matNom(g.materia))+')</label>'+
+    otros.map(x=>'<label class="row" style="gap:6px;font-weight:600"><input type="checkbox" data-esg="'+x.id+'"> Grupo '+esc(x.nombre)+' <span class="muted">· '+esc(matNom(x.materia))+'</span></label>').join('')+
+    '<p style="margin:12px 0 4px;font-weight:700">¿En qué parciales?</p><div class="row" style="gap:14px">'+[1,2,3].map(q=>'<label class="row" style="gap:6px;font-weight:600"><input type="checkbox" data-esp="'+q+'" checked> Parcial '+q+'</label>').join('')+'</div>'+
+    '<p style="margin-top:12px"><button class="btn" id="es-ap">Aplicar escala</button></p></div>';
+  h+='<div class="card"><h3 style="margin-top:0">Guardar la escala de este grupo</h3><p class="muted" style="margin-top:0">Guarda con un nombre los rubros y porcentajes de un parcial de este grupo, para aplicarlos a otros grupos o al siguiente semestre.</p>'+
+    '<div class="row"><input class="in" id="es-nom" placeholder="Ej. Escala PM I" style="flex:2;min-width:200px"><select class="in" id="es-desde" style="width:auto">'+P.map(q=>'<option value="'+q+'"'+(q===pHoy(g)?' selected':'')+'>Del parcial '+q+'</option>').join('')+'</select><button class="btn sm" id="es-gu">💾 Guardar escala</button></div></div>';
+  app.innerHTML=h;
+  $('#es-gu').onclick=()=>{const n=$('#es-nom').value.trim();if(!n){toast('Escribe un nombre para la escala');return;}
+    if(escalas().some(e=>normal(e.nombre)===normal(n))){toast('Ya hay una escala con ese nombre');return;}
+    const R=rubros(g,+$('#es-desde').value).map(r=>({id:r.id,nombre:r.nombre,tipo:r.tipo,peso:r.peso}));
+    S.escalas=S.escalas||[];S.escalas.unshift({id:uid(),nombre:n,r:R});cambio();render();toast('Escala "'+n+'" guardada');};
+  app.querySelectorAll('[data-esdel]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();const x=(S.escalas||[]).find(z=>z.id===b.dataset.esdel);
+    if(!x||!confirm('¿Borrar la escala "'+x.nombre+'"? Los grupos que ya la usan no cambian.'))return;S.escalas=S.escalas.filter(z=>z!==x);cambio();render();});
+  $('#es-ap').onclick=()=>{const id=(app.querySelector('[name=es-sel]:checked')||{}).value,e=escalas().find(z=>z.id===id);
+    const G=[...app.querySelectorAll('[data-esg]:checked')].map(x=>grupo(x.dataset.esg)).filter(Boolean),ps=[...app.querySelectorAll('[data-esp]:checked')].map(x=>+x.dataset.esp);
+    if(!e){toast('Elige una escala');return;}if(!G.length){toast('Marca al menos un grupo');return;}if(!ps.length){toast('Marca al menos un parcial');return;}
+    if(!confirm('¿Aplicar "'+e.nombre+'" ('+resumenR(e.r)+') a '+G.length+' grupo'+(G.length>1?'s':'')+', parcial'+(ps.length>1?'es ':' ')+ps.join(', ')+'?\n\nOjo: si un rubro todavía no tiene actividades capturadas, su porcentaje cuenta como 0 hasta que las captures.'))return;
+    let no=[];G.forEach(d=>{no=no.concat(aplicarEscala(e,d,ps.filter(q=>q<=d.parciales)));});cambio();render();
+    if(no.length)alert('Se aplicó, excepto en:\n\n'+no.join('\n')+'\n\nEn esos parciales, primero mueve o quita esas actividades en Concentrado.');else toast('Escala aplicada a '+G.length+' grupo'+(G.length>1?'s':''));};
+  $('#es-pr').onclick=()=>{const td='border:1px solid #444;padding:7px';
+    imprimir('<div style="font-family:Arial,sans-serif"><h2 style="text-align:center;margin:0">'+esc((S.perfil||{}).escuela||'Preparatoria Oficial Núm. 252')+'</h2><h3 style="text-align:center;margin:4px 0 14px">Escala de evaluación · '+esc(matNom(g.materia))+' · Grupo '+esc(g.nombre)+'</h3>'+
+    '<table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr><th style="'+td+';text-align:left">Rubro</th>'+P.map(q=>'<th style="'+td+'">Parcial '+q+'</th>').join('')+'</tr></thead><tbody>'+
+    nombres.map(n=>'<tr><td style="'+td+'">'+esc(n)+'</td>'+Rs.map(R=>'<td style="'+td+';text-align:center">'+celda(R,n)+'</td>').join('')+'</tr>').join('')+
+    '<tr><td style="'+td+'"><b>Total</b></td>'+Rs.map(R=>'<td style="'+td+';text-align:center"><b>'+R.reduce((t,r)=>t+r.peso,0)+'%</b></td>').join('')+'</tr></tbody></table>'+
+    '<p style="font-size:13px;margin-top:10px">Docente: '+esc((S.perfil||{}).docente||'')+' · '+esc(perNom(perG(g)))+'</p></div>','Escala_'+archivoSeguro(g.nombre));};
+}
 /* --- pestaña Reportes del grupo: todo lo que sale de la app (enviar, descargar, imprimir) --- */
 function vRepGrupo(g,head){
   const pp=pHoy(g);
