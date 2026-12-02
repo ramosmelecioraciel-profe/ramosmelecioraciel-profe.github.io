@@ -714,7 +714,7 @@ function sesionesHoy(){const d=new Date().getDay(),L=[];S.grupos.forEach(g=>(g.h
 function vHorario(){
   titulo('⏰ Mi horario',true);
   const orden=[...S.grupos].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
-  let h='<div class="card"><p class="muted" style="margin:0">Agrega a qué hora das clase a cada grupo. Con esto, la pantalla <b>Hoy</b> te pone arriba el grupo que te toca y te avisa si te faltó pasar lista.</p></div>';
+  let h='<div class="card"><p class="muted" style="margin:0">Agrega a qué hora das clase a cada grupo. Con esto, el <b>Panel</b> te muestra la clase que te toca ahora, la siguiente (aunque sea mañana) y te avisa si te faltó pasar lista.</p></div>';
   h+=orden.map(g=>{const L=[...(g.horario||[])].sort((a,b)=>a.d-b.d||a.ini.localeCompare(b.ini));
     return '<div class="card" style="border-left:6px solid '+matCol(g.materia)+'"><b>'+esc(g.nombre)+' · '+esc(matNom(g.materia))+'</b>'+
       (L.length?'<div class="chips" style="margin:8px 0">'+L.map(s=>'<span class="chip inf">'+DIAC[s.d]+' '+esc(s.ini)+'–'+esc(s.fin)+' <button type="button" data-hdel="'+g.id+'|'+s.d+'|'+s.ini+'" aria-label="Quitar" style="border:0;background:none;cursor:pointer;font-weight:900">×</button></span>').join('')+'</div>':'<p class="muted" style="margin:6px 0">Sin horario.</p>')+
@@ -727,17 +727,28 @@ function vHorario(){
     g.horario=(g.horario||[]).filter(s=>!(ds.includes(+s.d)&&s.ini===i));ds.forEach(d=>g.horario.push({d,ini:i,fin:f}));cambio();toast('Horario guardado');vHorario();});
   app.querySelectorAll('[data-hdel]').forEach(b=>b.onclick=()=>{const [gid,d,ini]=b.dataset.hdel.split('|'),g=grupo(gid);g.horario=(g.horario||[]).filter(s=>!(String(s.d)===d&&s.ini===ini));cambio();vHorario();});
 }
+function sesionesDia(d){const L=[];S.grupos.forEach(g=>(g.horario||[]).forEach(s=>{if(+s.d===d)L.push({g,ini:s.ini,fin:s.fin});}));return L.sort((a,b)=>a.ini.localeCompare(b.ini));}
+function proximaClase(){   // siguiente clase en los próximos 7 días (después de hoy)
+  const DN=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'],h=new Date().getDay();
+  for(let k=1;k<=7;k++){const d=(h+k)%7,L=sesionesDia(d);if(L.length)return {s:L[0],et:k===1?'MAÑANA':DN[d].toUpperCase(),n:L.length,d};}
+  return null;}
 function bloqueHoy(){
   const L=sesionesHoy(),ahora=hm();
-  if(!S.grupos.some(g=>(g.horario||[]).length))return '<div class="card row" style="justify-content:space-between"><span><b>⏰ Agrega tu horario</b><br><span class="muted">Así aquí te aparece el grupo que te toca y si te faltó pasar lista.</span></span><a class="btn sm" href="#horario">Agregar</a></div>';
-  if(!L.length)return '<div class="card"><b>Hoy no tienes clases en tu horario.</b> <a href="#horario" style="font-size:14px">Editar horario</a></div>';
-  const cur=L.find(s=>s.ini<=ahora&&ahora<s.fin),sig=L.find(s=>s.ini>ahora);
+  const cab='<div class="row" style="justify-content:space-between;align-items:center;margin:4px 0 2px"><h3 style="margin:0">⏰ Tu horario de hoy</h3><a href="#horario" style="font-size:14px;font-weight:700">Editar horario</a></div>';
+  if(!S.grupos.some(g=>(g.horario||[]).length))return '<div class="card row" style="justify-content:space-between"><span><b>⏰ Agrega tu horario</b><br><span class="muted">Así aquí te aparece la clase que te toca, la siguiente y si te faltó pasar lista.</span></span><a class="btn sm" href="#horario">Agregar</a></div>';
+  const cur=L.find(s=>s.ini<=ahora&&ahora<s.fin),sig=L.find(s=>s.ini>ahora),px=(!cur&&!sig)?proximaClase():null;
   const falta=L.filter((s,i)=>s.fin<=ahora&&!s.g.asis[hoy()]&&L.findIndex(x=>x.g===s.g)===i);
-  let h='';
-  const tarjeta=(s,et)=>'<div class="ahora" style="--c:'+matCol(s.g.materia)+'"><div class="muted" style="font-weight:800;font-size:13px">'+et+' · '+esc(s.ini)+'–'+esc(s.fin)+'</div><div style="font-size:20px;font-weight:800">'+esc(s.g.nombre)+' · '+esc(matNom(s.g.materia))+'</div><div class="row" style="gap:6px;margin-top:8px"><a class="btn" href="#g/'+s.g.id+'/lista">'+(s.g.asis[hoy()]?'✔ Lista pasada':'✅ Pasar lista')+'</a><a class="btn sec" href="#g/'+s.g.id+'/inc">⚠️ Incidencia</a><a class="btn sec" href="#g/'+s.g.id+'/calif">📝 Calificaciones</a></div></div>';
-  if(cur)h+=tarjeta(cur,'AHORA');else if(sig)h+=tarjeta(sig,'SIGUIENTE');
+  const mins=t=>{const [H,M]=t.split(':').map(Number);return H*60+M;},dif=t=>{const m=mins(t)-mins(ahora);return m<60?m+' min':Math.floor(m/60)+' h '+(m%60?m%60+' min':'');};
+  const tarjeta=(s,et,hoyMismo)=>'<div class="ahora" style="--c:'+matCol(s.g.materia)+'"><div class="muted" style="font-weight:800;font-size:13px">'+et+' · '+esc(s.ini)+'–'+esc(s.fin)+'</div><div style="font-size:20px;font-weight:800">'+esc(s.g.nombre)+' · '+esc(matNom(s.g.materia))+'</div>'+
+    '<div class="row" style="gap:6px;margin-top:8px">'+(hoyMismo?'<a class="btn" href="#g/'+s.g.id+'/lista">'+(s.g.asis[hoy()]?'✔ Lista pasada':'✅ Pasar lista')+'</a><a class="btn sec" href="#g/'+s.g.id+'/inc">⚠️ Incidencia</a>':'<a class="btn sec" href="#g/'+s.g.id+'/lista">Ver grupo</a>')+'<a class="btn sec" href="#g/'+s.g.id+'/calif">📝 Calificaciones</a></div></div>';
+  let h=cab;
+  if(cur)h+=tarjeta(cur,'AHORA · termina en '+dif(cur.fin),true);
+  else if(sig)h+=tarjeta(sig,'SIGUIENTE · en '+dif(sig.ini),true);
+  else if(px)h+=tarjeta(px.s,(L.length?'Terminaste tus clases de hoy. ':'Hoy no tienes clases. ')+'PRÓXIMA: '+px.et,false);
   if(falta.length)h+='<div class="note" style="margin-top:8px">⚠️ Te faltó pasar lista en: '+falta.map(s=>'<a href="#g/'+s.g.id+'/lista">'+esc(s.g.nombre)+' ('+esc(s.ini)+')</a>').join(', ')+'</div>';
-  h+='<details style="margin-top:8px"><summary class="muted" style="font-weight:700">Tu día: '+L.length+' clase'+(L.length===1?'':'s')+'</summary><div style="margin-top:6px">'+L.map(s=>'<div class="row" style="gap:8px;padding:4px 0;border-bottom:1px solid var(--line)"><b style="min-width:92px">'+esc(s.ini)+'–'+esc(s.fin)+'</b><span style="flex:1">'+esc(s.g.nombre)+' · '+esc(matCorto(s.g.materia))+'</span>'+(s.g.asis[hoy()]?'<span class="chip ok">Lista ✔</span>':s.fin<=ahora?'<span class="chip">Sin lista</span>':'')+'</div>').join('')+'<p style="margin:6px 0 0"><a href="#horario" style="font-size:14px">Editar horario</a></p></div></details>';
+  if(L.length)h+='<div class="card" style="padding:8px 14px;margin-top:8px">'+L.map(s=>{const es=s===cur,ya=s.fin<=ahora;
+    return '<a href="#g/'+s.g.id+'/lista" class="row" style="gap:10px;padding:7px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;'+(ya&&!es?'opacity:.6;':'')+'"><span style="width:6px;align-self:stretch;border-radius:3px;background:'+matCol(s.g.materia)+'"></span><b style="min-width:96px">'+esc(s.ini)+'–'+esc(s.fin)+'</b><span style="flex:1">'+esc(s.g.nombre)+' · '+esc(matCorto(s.g.materia))+'</span>'+
+      (es?'<span class="chip inf">Ahora</span>':'')+(s.g.asis[hoy()]?'<span class="chip ok">Lista ✔</span>':ya?'<span class="chip pen">Sin lista</span>':'')+'</a>';}).join('')+'</div>';
   return h;
 }
 
