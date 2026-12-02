@@ -693,7 +693,7 @@ function marcarNav(){const m=$('#mnav');if(!m)return;const r=ruta()[0]||'';
   m.querySelectorAll('a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.m===k));}
 const SUB={califs:[['calif','Concentrado'],['avance','📈 Avance del grupo'],['insignias','⭐ Insignias → extra']],conducta:[['inc','Incidencias'],['notas','Observaciones']],alumnos:[['alumnos','Lista, altas y bajas'],['grupo','Datos del grupo']]};
 function tabsNuevo(g,t){
-  const P=[['lista','Asistencia',['lista']],['calif','Calificaciones',['calif','avance','insignias'],'califs'],['inc','Conducta',['inc','notas'],'conducta'],['blog','Blog',['blog']],['alumnos','Alumnos',['alumnos','grupo'],'alumnos'],['rep','📄 Reportes',['rep']]];
+  const P=[['lista','Asistencia',['lista']],['calif','Calificaciones',['calif','avance','insignias'],'califs'],['inc','Conducta',['inc','notas'],'conducta'],['blog','Blog',['blog']],['alumnos','Alumnos',['alumnos','grupo'],'alumnos'],['rep','📄 Reportes',['rep','formato']]];
   const act=P.find(x=>x[2].includes(t))||P[0];
   let h='<nav class="tabs" aria-label="Secciones del grupo">'+P.map(x=>'<a class="tab" href="#g/'+g.id+'/'+x[0]+'"'+(x===act?' aria-current="page"':'')+'>'+x[1]+'</a>').join('')+'</nav>';
   if(act[3])h+='<nav class="subtabs" aria-label="'+act[1]+'">'+SUB[act[3]].map(x=>'<a href="#g/'+g.id+'/'+x[0]+'"'+(x[0]===t?' aria-current="page"':'')+'>'+x[1]+'</a>').join('')+'</nav>';
@@ -1200,6 +1200,7 @@ function vGrupo(g,t){
   if(t==='inc')return vInc(g,head);
   if(t==='grupo')return vGrupoAjustes(g,head);
   if(t==='rep')return vRepGrupo(g,head);
+  if(t==='formato')return vFormato(g,head);
   vLista(g,head);
 }
 
@@ -2112,11 +2113,57 @@ function vGrupoAjustes(g,head){
 
 }
 
+/* --- 👁 vista previa del formato de calificaciones lleno (mismos datos y cálculo que el Excel) --- */
+let fmtP={};
+function tablaFormato(g,p){
+  const al=activos(g),its=itemsNoExam(g,p),ex=examP(g,p),PF=S.perfil||{},n2=v=>esNum(v)?(Math.round(v*100)/100).toString():'';
+  const nc=al.filter(a=>esNC(g,a.id,p)).length;
+  let h='<div class="fmt-h"><div class="fmt-esc">'+esc((PF.escuela||'PREPARATORIA OFICIAL NÚM. 252').toUpperCase())+'</div><div class="fmt-t">CALIFICACIONES DEL '+['','1ER','2DO','3ER','4TO'][p]+' PARCIAL</div>'+
+    '<div class="fmt-d"><span>SEMESTRE: <b>'+esc(g.semestre||'')+'</b></span><span>GRUPO: <b>'+esc(g.nombre)+'</b></span><span>ASIGNATURA: <b>'+esc(matNom(g.materia).toUpperCase())+'</b></span><span>PROFESOR: <b>'+esc((PF.docente||'').toUpperCase())+'</b></span><span>'+esc(perNom(perG(g)))+'</span></div></div>';
+  h+='<div class="fmt-w"><table class="fmt"><thead><tr><th rowspan="2">No.</th><th rowspan="2" class="fmt-nom">NOMBRE DEL ALUMNO</th>'+its.map(a=>'<th class="fmt-a" title="'+esc(a.nombre)+'">'+esc(etiq(g,a))+'</th>').join('')+
+    '<th rowspan="2">SUMA DE<br>ESCALA</th><th rowspan="2">CAL. DE<br>EXAMEN</th><th rowspan="2">TOTAL</th><th rowspan="2">FALTAS</th><th rowspan="2" class="fmt-fin">CAL.<br>FINAL</th></tr><tr>'+
+    its.map(a=>'<th class="fmt-an"><div>'+esc(a.nombre)+'</div><small>'+(a.fecha?fcorta(a.fecha)+' · ':'')+'sobre '+actMax(a)+'</small></th>').join('')+'</tr></thead><tbody>';
+  al.forEach((x,i)=>{
+    if(esNC(g,x.id,p)){h+='<tr class="fmt-nc"><td>'+(i+1)+'</td><td class="fmt-nom">'+esc(x.nombre)+'</td>'+its.map(()=>'<td>NC</td>').join('')+'<td></td><td></td><td></td><td></td><td class="fmt-fin">NC</td></tr>';return;}
+    const c=calif(g,x.id,p),E=c.total==null?null:c.total-(c.exam||0),G=c.exam,F=asis(g,x.id,p).F;
+    h+='<tr><td>'+(i+1)+'</td><td class="fmt-nom">'+esc(x.nombre)+'</td>'+its.map(a=>{const v=notaEf(g,a,x.id),t=esTarde(a,x.id);return '<td class="'+(esNum(v)?(v/actMax(a)<0.6?'fmt-low':''):(antesAlta(g,x.id,a)?'':'fmt-emp'))+'"'+(t?' title="Entregó tarde"':'')+'>'+(esNum(v)?fpt(v)+(t?'<sup>⏰</sup>':''):'')+'</td>';}).join('')+
+      '<td>'+n2(E)+'</td><td>'+n2(G)+'</td><td>'+n2(E!=null||G!=null?(E||0)+(G||0):null)+'</td><td>'+(F||'')+'</td><td class="fmt-fin'+(esNum(c.fin)&&c.fin<6?' fmt-rep':'')+(c.hayExam?'':' fmt-prov')+'"'+(c.hayExam?'':' title="Sin examen: así la calcula tu Excel por ahora"')+'>'+((its.length||c.hayExam)&&esNum(c.fin)?c.fin:'')+'</td></tr>';});
+  h+='</tbody></table></div>';
+  const sinEx=!ex||al.every(a=>!esNum(ex.notas[a.id]));
+  h+='<p class="muted" style="font-size:13px;margin-top:8px">'+al.length+' alumnos · '+its.length+(its.length===1?' actividad':' actividades')+(nc?' · '+nc+' con NC (no cursó)':'')+'. Celdas rosas: sin entregar · rojo: menos de 6 · ⏰: entregó tarde (ya con su penalización).'+(sinEx&&its.length?' <b>Todavía no hay examen capturado:</b> la calificación final (en gris) es la que tu Excel calcula por ahora, sin examen.':'')+'</p>';
+  return h;
+}
+function vFormato(g,head){
+  const p=fmtP[g.id]&&fmtP[g.id]<=g.parciales?fmtP[g.id]:pHoy(g);
+  let h=head+'<div class="card row" style="align-items:center;gap:8px;flex-wrap:wrap"><b>👁 Vista previa del formato</b><select class="in" id="fm-p" style="width:auto">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===p?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select>'+
+    '<span style="flex:1"></span><button class="btn sm sec" id="fm-pr">🖨️ Imprimir</button><button class="btn sm xl" id="fm-xl">⬇ Descargar Excel</button><a class="btn sm sec" href="#g/'+g.id+'/rep">← Reportes</a></div>';
+  h+='<div class="card" style="padding:12px">'+tablaFormato(g,p)+'</div>';
+  app.innerHTML=h;
+  $('#fm-p').onchange=e=>{fmtP[g.id]=+e.target.value;render();};
+  $('#fm-xl').onclick=()=>exportarFormato(g,p);
+  $('#fm-pr').onclick=()=>imprimir('<style>@page{size:letter landscape;margin:8mm}'+FMT_CSS+'</style>'+tablaFormato(g,p),'Formato_'+archivoSeguro(g.nombre)+'_P'+p);
+}
+const FMT_CSS=`.fmt-h{text-align:center;margin-bottom:8px}.fmt-esc{font-weight:800;font-size:15px}.fmt-t{font-weight:800;font-size:14px;margin:2px 0 6px}
+.fmt-d{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;font-size:12px}
+.fmt-w{overflow:auto;max-width:100%}
+table.fmt{border-collapse:collapse;font-size:12px;font-family:Calibri,Arial,sans-serif;background:#fff;color:#111;min-width:100%}
+table.fmt th,table.fmt td{border:1px solid #9ca3af;padding:3px 5px;text-align:center;white-space:nowrap}
+table.fmt thead th{background:#d9ead3;font-weight:700;vertical-align:bottom}
+table.fmt th.fmt-an{font-weight:400;font-size:11px;max-width:90px;white-space:normal;line-height:1.15}
+table.fmt th.fmt-an div{max-height:42px;overflow:hidden}
+table.fmt .fmt-nom{text-align:left;min-width:220px}
+table.fmt td.fmt-emp{background:#fde2e2}table.fmt td.fmt-low{color:#b91c1c;font-weight:700}
+table.fmt .fmt-fin{background:#fff2cc;font-weight:800;font-size:13px}table.fmt td.fmt-rep{color:#b91c1c}
+table.fmt td.fmt-prov{color:#6b7280;font-style:italic;font-weight:600}
+table.fmt tr.fmt-nc td{color:#6b7280;background:#f3f4f6}
+table.fmt tbody tr:nth-child(even) td:not(.fmt-emp):not(.fmt-fin){background:#fafafa}`;
+document.head.insertAdjacentHTML('beforeend','<style>'+FMT_CSS+'</style>');
 /* --- pestaña Reportes del grupo: todo lo que sale de la app (enviar, descargar, imprimir) --- */
 function vRepGrupo(g,head){
   const pp=pHoy(g);
   let h=head+'<div class="card"><div class="row" style="align-items:center"><b>Parcial del reporte</b><select class="in" id="rg-p" style="width:auto">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===pp?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select></div></div>';
   const R=[
+    ['rg-fmt','👁','Vista previa del formato de calificaciones','Cómo queda lleno tu formato de Excel del parcial, alumno por alumno, antes de descargarlo.','Ver','background:#15803d'],
     ['rg-doc','📄','Reporte detallado a orientación (Word)','Resumen, concentrado por alumno, detalle de quienes requieren seguimiento y firmas.','Descargar','background:#2b579a'],
     ['rg-wa','📲','Reporte a orientación por WhatsApp','Faltas, actividades pendientes, observaciones e incidencias de cada alumno. También puedes <a href="#" id="rg-cp">copiar el texto</a>.','Enviar','background:#128c4a'],
     ['rg-inc','🖨️','Bitácora de incidencias del parcial','Tabla con firmas de docente, orientación y subdirección.','Imprimir',''],
@@ -2128,6 +2175,7 @@ function vRepGrupo(g,head){
   const P=()=>+$('#rg-p').value;
   $('#rg-wa').onclick=()=>enviarWhatsApp(g,reporteOrientacion(g,P()));
   $('#rg-cp').onclick=e=>{e.preventDefault();copiar(reporteOrientacion(g,P()),'Reporte copiado');};
+  $('#rg-fmt').onclick=()=>{fmtP[g.id]=P();location.hash='g/'+g.id+'/formato';};
   $('#rg-doc').onclick=()=>descargarWordOrientacion(g,P());
   $('#rg-inc').onclick=()=>{const L=incFiltrar(g,{p:String(P())});if(!L.length){toast('Sin incidencias en el parcial '+P());return;}imprimir(incBitacoraHtml(g,L),'Bitacora_incidencias_'+archivoSeguro(g.nombre));};
   $('#rg-av').onclick=()=>{location.hash='g/'+g.id+'/avance';};
@@ -2196,7 +2244,30 @@ async function llenarFormato(buf,g,opts){
   for(let q=1;q<=3;q++){const ex=HOJAS_P[q];NOMP[q]=hojas[ex]?ex:Object.keys(hojas).find(n=>{const t=normal(n);return /CALIF|CAL\.|^CAL /.test(t)&&PAT[q].test(t);})||null;}
   const keep=opts&&opts.parciales?opts.parciales.map(q=>NOMP[q]).filter(Boolean):null;
   if(keep&&!keep.length)throw new Error('sinhojas');
-  async function hoja(nombre){const p=hojas[nombre];if(!p)return null;if(!docs[p])docs[p]=parse(await zip.file(p).async('string'));return docs[p];}
+  async function hoja(nombre){const p=hojas[nombre];if(!p)return null;if(!docs[p]){docs[p]=parse(await zip.file(p).async('string'));desCompartir(docs[p]);}return docs[p];}
+  // Excel guarda fórmulas "compartidas": la primera celda tiene la fórmula y las demás solo la referencia.
+  // Las convertimos en fórmulas normales para poder reescribir cualquier renglón sin dejar fórmulas viejas.
+  function moverRefs(fx,dr,dc){
+    const col=s=>{let n=0;for(const ch of s)n=n*26+ch.charCodeAt(0)-64;return n;},let_=n=>{let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=(n-m-1)/26;}return s;};
+    let out='',i=0;
+    while(i<fx.length){const ch=fx[i];
+      if(ch==='"'){const j=fx.indexOf('"',i+1);out+=fx.slice(i,j<0?fx.length:j+1);i=j<0?fx.length:j+1;continue;}
+      if(ch==="'"){const j=fx.indexOf("'",i+1);out+=fx.slice(i,j<0?fx.length:j+1);i=j<0?fx.length:j+1;continue;}
+      const m=/^(\$?)([A-Z]{1,3})(\$?)(\d+)/.exec(fx.slice(i));
+      const prev=i?fx[i-1]:'';
+      if(m&&!/[A-Za-z0-9_.]/.test(prev)&&fx[i+m[0].length]!=='('&&!/[A-Za-z_]/.test(fx[i+m[0].length]||'')){
+        const c=m[1]?m[2]:let_(col(m[2])+dc),r=m[3]?m[4]:String(+m[4]+dr);out+=m[1]+c+m[3]+r;i+=m[0].length;continue;}
+      out+=ch;i++;}
+    return out;}
+  function desCompartir(doc){
+    const F=[...doc.getElementsByTagNameNS(NS,'f')].filter(f=>f.getAttribute('t')==='shared');if(!F.length)return;
+    const pos=ref=>{const m=/^([A-Z]+)(\d+)$/.exec(ref);let n=0;for(const ch of m[1])n=n*26+ch.charCodeAt(0)-64;return [n,+m[2]];};
+    const base={};F.forEach(f=>{if(f.getAttribute('ref')&&f.textContent)base[f.getAttribute('si')]={fx:f.textContent,p:pos(f.parentNode.getAttribute('r'))};});
+    F.forEach(f=>{const b=base[f.getAttribute('si')];if(!b)return;const [c,r]=pos(f.parentNode.getAttribute('r'));
+      const fx=f.getAttribute('ref')?f.textContent:moverRefs(b.fx,r-b.p[1],c-b.p[0]);
+      const nf=doc.createElementNS(NS,'f');nf.textContent=fx;f.parentNode.replaceChild(nf,f);});
+    [...doc.getElementsByTagNameNS(NS,'v')].forEach(v=>{if(v.previousSibling&&v.previousSibling.localName==='f')v.parentNode.removeChild(v);});   // valores viejos en caché: Excel los recalcula
+  }
   const colNum=c=>{let n=0;for(const ch of c)n=n*26+ch.charCodeAt(0)-64;return n;};
   const colLet=n=>{let s='';while(n){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=(n-m-1)/26;}return s;};
   const split=ref=>{const m=/^([A-Z]+)(\d+)$/.exec(ref);return [m[1],+m[2]];};
@@ -2211,7 +2282,6 @@ async function llenarFormato(buf,g,opts){
   function poner(doc,ref,val){   // val: null | número | texto | {f:'fórmula'}
     if(!doc)return;const c=celda(doc,ref);
     const f=c.getElementsByTagNameNS(NS,'f')[0];
-    if(f&&f.getAttribute('t')==='shared'&&f.getAttribute('ref'))return;   // no romper fórmulas compartidas
     while(c.firstChild)c.removeChild(c.firstChild);c.removeAttribute('t');
     if(val==null)return;
     if(typeof val==='number'){const v=doc.createElementNS(NS,'v');v.textContent=String(val);c.appendChild(v);}
