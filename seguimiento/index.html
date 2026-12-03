@@ -171,6 +171,7 @@ kbd{font:700 11px ui-monospace,monospace;border:1px solid #cbd5e1;border-bottom-
 body.locked main,body.locked header.top,body.locked #mnav{visibility:hidden}
 #lockov{position:fixed;inset:0;z-index:100;background:var(--board);display:grid;place-items:center;padding:20px}
 .lockc{background:var(--card);border-radius:18px;padding:26px 22px;width:min(360px,100%);text-align:center}
+.es-wa{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding:12px;border-radius:12px;background:#ecfdf3;border:1px solid #bbf7d0}
 .esl{display:grid;gap:6px}.esi{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 12px;cursor:pointer}.esi:has(input:checked){border:2px solid #1d3557;background:#eef3fb}
 .gcards.av-g{grid-template-columns:repeat(auto-fit,minmax(400px,1fr))}@media(max-width:600px){.gcards.av-g{grid-template-columns:1fr}}
 .av-res{border-left:6px solid #2563eb}.av-n{margin-top:-6px;font-size:13px}
@@ -1134,6 +1135,65 @@ async function descargarWordOrientacion(g,p){
   const blob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
   descargar('Reporte_Orientacion_'+archivoSeguro(g.nombre)+'_'+archivoSeguro(matCorto(g.materia))+'_P'+p+'.docx',blob);
   toast('Reporte de Word descargado');
+}
+/* --- Word genérico y envío por WhatsApp --- */
+async function armarDocx(parts,titulo){
+  await cargarJSZip();
+  const {doc,foot,styles}=parts,z=new JSZip();
+  z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
+  z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
+  z.file('word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>');
+  z.file('docProps/core.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'+wx(titulo)+'</dc:title><dc:creator>'+wx((S.perfil||{}).docente||'')+'</dc:creator></cp:coreProperties>');
+  z.file('word/document.xml',doc);z.file('word/styles.xml',styles);z.file('word/footer1.xml',foot);
+  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+async function compartirArchivo(blob,nombre,texto){   // celular: abre el menú para compartir (WhatsApp); computadora: descarga y abre WhatsApp
+  const file=new File([blob],nombre,{type:blob.type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:nombre,text:texto});toast('Elige WhatsApp y el chat');return;}catch(e){if(e&&e.name==='AbortError')return;}}
+  descargar(nombre,blob);
+  const a=document.createElement('a');a.href='https://wa.me/?text='+encodeURIComponent(texto+'\n\n(Adjunto el archivo de Word: '+nombre+')');a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+  toast('Se descargó el Word. En WhatsApp elige el chat y adjunta el archivo con el clip 📎');
+}
+function docEscala(g){
+  const PF=S.perfil||{},P=[...Array(g.parciales)].map((_,i)=>i+1),Rs=P.map(q=>rubros(g,q));
+  const nombres=[];Rs.forEach(R=>R.forEach(r=>{if(r.peso>0&&!nombres.some(n=>normal(n)===normal(r.nombre)))nombres.push(r.nombre);}));
+  const tipoDe=n=>{for(const R of Rs){const r=R.find(x=>normal(x.nombre)===normal(n));if(r)return r.tipo;}return 'lista';};
+  const desc={lista:'Suma de las actividades del rubro',unico:'Una calificación por alumno',examen:'Examen del parcial'};
+  const AZ='1D3557',fl=f=>new Date(f+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'});
+  let b=wP(wRun((PF.escuela||'Preparatoria Oficial Núm. 252').toUpperCase(),{b:1,sz:26,color:AZ}),{align:'center',after:20})+
+    wP(wRun('ESCALA DE EVALUACIÓN',{b:1,sz:30}),{align:'center',after:160});
+  const W2=[2400,7000];
+  b+=wTable([['Asignatura',matNom(g.materia)],['Grupo','Grupo '+g.nombre+(g.semestre?' · Semestre '+g.semestre:'')],['Ciclo escolar',perNom(perG(g))],['Docente',PF.docente||''],['Fecha',fl(hoy())]]
+    .map(([k,v])=>wRow([wCell(k,W2[0],{b:1,fill:'EEF3FB'}),wCell(v,W2[1])])),W2);
+  b+=wP(wRun('Rubros y porcentajes por parcial',{b:1,sz:24,color:AZ}),{before:240,after:100,keep:1});
+  const wp=Math.floor(4200/Math.max(1,P.length)),WT=[2800,2600,...P.map(()=>wp)];
+  const hdr=wRow([wCell('Rubro',WT[0],{b:1,fill:AZ,color:'FFFFFF'}),wCell('¿Cómo se evalúa?',WT[1],{b:1,fill:AZ,color:'FFFFFF'}),...P.map((q,i)=>wCell('Parcial '+q,WT[2+i],{b:1,fill:AZ,color:'FFFFFF',align:'center'}))],1);
+  const filas=nombres.map((n,k)=>wRow([wCell(n,WT[0],{b:1,fill:k%2?'F7F9FC':null}),wCell(desc[tipoDe(n)],WT[1],{fill:k%2?'F7F9FC':null}),...Rs.map((R,i)=>{const r=R.find(x=>normal(x.nombre)===normal(n));return wCell(r&&r.peso?r.peso+' %':'—',WT[2+i],{align:'center',sz:22,b:1,fill:k%2?'F7F9FC':null});})]));
+  const tot=wRow([wCell('TOTAL',WT[0]+WT[1],{b:1,fill:'E5E7EB',span:2}),...Rs.map((R,i)=>wCell(R.reduce((t,r)=>t+r.peso,0)+' %',WT[2+i],{b:1,align:'center',fill:'E5E7EB'}))]);
+  b+=wTable([hdr,...filas,tot],WT);
+  // periodos y entregas tardías
+  b+=wP(wRun('Fechas de los parciales y entregas tardías',{b:1,sz:24,color:AZ}),{before:240,after:100,keep:1});
+  const WP=[1600,4000,3800];
+  b+=wTable([wRow([wCell('Parcial',WP[0],{b:1,fill:'EEF3FB'}),wCell('Periodo',WP[1],{b:1,fill:'EEF3FB'}),wCell('Entrega tardía',WP[2],{b:1,fill:'EEF3FB'})],1),
+    ...P.map(q=>{const pe=g.periodos&&g.periodos[q];return wRow([wCell('Parcial '+q,WP[0],{b:1}),wCell(pe&&pe.ini&&pe.fin?'Del '+fl(pe.ini)+' al '+fl(pe.fin):'Por definir',WP[1]),wCell('La actividad entregada tarde '+reglaTxt(penParcial(g,q)),WP[2])]);})],WP);
+  b+=wP(wRun('Consideraciones',{b:1,sz:24,color:AZ}),{before:240,after:100,keep:1});
+  ['La calificación mínima aprobatoria de cada parcial es 6.','Cada actividad no entregada cuenta como 0 dentro de su rubro.','La calificación final del parcial se obtiene sumando los porcentajes logrados en cada rubro.']
+    .forEach(t=>{b+=wP(wRun('•  '+t,{sz:20}),{ind:360,after:60});});
+  b+=wP('',{after:700});
+  const WF=[4700,4700];
+  b+=wTable([wRow([wCell(wP(wRun('______________________________'),{align:'center',after:0}),WF[0]),wCell(wP(wRun('______________________________'),{align:'center',after:0}),WF[1])]),
+    wRow([wCell(wP(wRun(PF.docente||'Docente',{b:1,sz:18}),{align:'center',after:0}),WF[0]),wCell(wP(wRun('Nombre y firma del padre, madre o tutor',{b:1,sz:18}),{align:'center',after:0}),WF[1])])],WF,{border:'FFFFFF'});
+  const doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'+b+
+    '<w:sectPr><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const foot='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr>'+wRun('Escala de evaluación · '+matNom(g.materia)+' · Grupo '+g.nombre+' · '+perNom(perG(g)),{sz:16,color:'777777'})+'</w:p></w:ftr>';
+  return {doc,foot,styles:docOrientacion(g,1).styles};
+}
+async function enviarEscalaWord(g,soloDescargar){
+  let blob;try{blob=await armarDocx(docEscala(g),'Escala de evaluación · '+matNom(g.materia)+' · Grupo '+g.nombre);}catch(e){toast('Se necesita internet para armar el archivo de Word');return;}
+  const nombre='Escala_evaluacion_'+archivoSeguro(matCorto(g.materia))+'_Grupo_'+archivoSeguro(g.nombre)+'.docx';
+  if(soloDescargar){descargar(nombre,blob);toast('Escala en Word descargada');return;}
+  compartirArchivo(blob,nombre,'Escala de evaluación de '+matNom(g.materia)+' · Grupo '+g.nombre+' ('+perNom(perG(g))+').');
 }
 function render(){
   const r=ruta();
@@ -2221,7 +2281,8 @@ function vEscala(g,head){
     '<div class="tw"><table><thead><tr><th>Rubro</th><th>Cómo se califica</th>'+P.map(q=>'<th class="num">Parcial '+q+'</th>').join('')+'</tr></thead><tbody>'+
     nombres.map(n=>'<tr><td><b>'+esc(n)+'</b></td><td class="muted">'+esc(TIPOS_R[tipoDe(n)])+'</td>'+Rs.map(R=>'<td class="num">'+celda(R,n)+'</td>').join('')+'</tr>').join('')+
     '<tr><td colspan="2"><b>Total</b></td>'+Rs.map(R=>'<td class="num"><b>'+R.reduce((t,r)=>t+r.peso,0)+'%</b></td>').join('')+'</tr></tbody></table></div>'+
-    '<div class="row" style="margin-top:10px"><a class="btn sm sec" href="#g/'+g.id+'/calif">✏️ Ajustar a mano en Concentrado</a><button class="btn sm sec" id="es-pr">🖨️ Imprimir para alumnos</button></div></div>';
+    '<div class="row" style="margin-top:10px"><a class="btn sm sec" href="#g/'+g.id+'/calif">✏️ Ajustar a mano en Concentrado</a><button class="btn sm sec" id="es-pr">🖨️ Imprimir para alumnos</button></div>'+
+    '<div class="es-wa"><div><b>📲 Enviar la escala por WhatsApp (Word)</b><br><span class="muted" style="font-size:13px">Arma un documento de Word con los rubros, porcentajes, fechas de los parciales y la regla de entregas tardías, listo para mandar al grupo de alumnos o de padres.</span></div><div class="row" style="gap:6px"><button class="btn sm" id="es-wa" style="background:#128c4a">📲 Enviar por WhatsApp</button><button class="btn sm" id="es-doc" style="background:#2b579a">📄 Descargar Word</button></div></div></div>';
   const E=escalas(),otros=misGrupos().filter(x=>x!==g).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
   h+='<div class="card"><h3 style="margin-top:0">Aplicar una escala</h3><p class="muted" style="margin-top:0">Elige la escala y a qué grupos y parciales se aplica, todo de una vez. Lo ya capturado no se borra: las actividades pasan al rubro del mismo nombre.</p>'+
     '<div class="esl">'+E.map((e,i)=>'<label class="esi"><input type="radio" name="es-sel" value="'+e.id+'"'+(i===0?' checked':'')+'><span style="flex:1"><b>'+esc(e.nombre)+'</b><br><span class="muted" style="font-size:13px">'+esc(resumenR(e.r))+'</span></span>'+(e.base?'<span class="chip">Base</span>':'<button type="button" class="btn sm sec" data-esdel="'+e.id+'" title="Borrar esta escala">✕</button>')+'</label>').join('')+'</div>'+
@@ -2232,6 +2293,7 @@ function vEscala(g,head){
   h+='<div class="card"><h3 style="margin-top:0">Guardar la escala de este grupo</h3><p class="muted" style="margin-top:0">Guarda con un nombre los rubros y porcentajes de un parcial de este grupo, para aplicarlos a otros grupos o al siguiente semestre.</p>'+
     '<div class="row"><input class="in" id="es-nom" placeholder="Ej. Escala PM I" style="flex:2;min-width:200px"><select class="in" id="es-desde" style="width:auto">'+P.map(q=>'<option value="'+q+'"'+(q===pHoy(g)?' selected':'')+'>Del parcial '+q+'</option>').join('')+'</select><button class="btn sm" id="es-gu">💾 Guardar escala</button></div></div>';
   app.innerHTML=h;
+  $('#es-wa').onclick=()=>enviarEscalaWord(g);$('#es-doc').onclick=()=>enviarEscalaWord(g,true);
   $('#es-gu').onclick=()=>{const n=$('#es-nom').value.trim();if(!n){toast('Escribe un nombre para la escala');return;}
     if(escalas().some(e=>normal(e.nombre)===normal(n))){toast('Ya hay una escala con ese nombre');return;}
     const R=rubros(g,+$('#es-desde').value).map(r=>({id:r.id,nombre:r.nombre,tipo:r.tipo,peso:r.peso}));
