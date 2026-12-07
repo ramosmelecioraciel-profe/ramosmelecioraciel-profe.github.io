@@ -1,7 +1,7 @@
 /* Seguimiento de alumnos — permite abrir la app sin internet.
    La página se pide primero a internet (para recibir mejoras) y, si no hay señal, se usa la copia guardada.
    Nunca guarda ni intercepta los datos que se mandan a tu Hoja de Google. */
-const CACHE = 'seguimiento-v1';
+const CACHE = 'seguimiento-v2';
 const BASE = ['./', 'index.html', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-maskable-512.png', 'apple-touch-icon.png', 'formato252.xlsx', 'codigo-hoja-google.txt'];
 const EXTERNOS = ['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
 
@@ -22,8 +22,8 @@ self.addEventListener('fetch', e => {
   const fuente = /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname) || u.hostname === 'cdnjs.cloudflare.com';
   if (!propio && !fuente) return;
   if (propio && (r.mode === 'navigate' || /\.html$|\/$/.test(u.pathname))) {
-    // página: primero internet, si no hay, la copia guardada
-    e.respondWith(fetch(r).then(res => { const cp = res.clone(); caches.open(CACHE).then(c => c.put('index.html', cp)); return res; })
+    // página: primero internet (sin la copia de 10 minutos del navegador), si no hay señal, la copia guardada
+    e.respondWith(fetch(u.href, { cache: 'no-cache', credentials: 'same-origin' }).then(res => { const cp = res.clone(); caches.open(CACHE).then(c => c.put('index.html', cp)); return res; })
       .catch(() => caches.match('index.html')));
     return;
   }
