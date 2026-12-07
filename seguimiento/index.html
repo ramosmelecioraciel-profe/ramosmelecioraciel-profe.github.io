@@ -180,6 +180,8 @@ body.locked main,body.locked header.top,body.locked #mnav{visibility:hidden}
 .av-e{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr auto;gap:10px;align-items:center;margin:7px 0}.av-et{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.av-ev{min-width:88px;text-align:right}.av-ev small{color:#6b7280}
 .av-bj{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px}.av-bj a{display:grid;grid-template-columns:1fr auto;gap:0 8px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;text-decoration:none;color:inherit}.av-bj a small{grid-column:1/-1;color:#6b7280}.av-bj a[hidden]{display:none}
 @media(max-width:600px){.av-e{grid-template-columns:1fr auto}.av-e .bar{grid-column:1/-1;grid-row:2}}
+.gxc{border:1px solid #c7d2fe;background:#f5f7ff;border-radius:14px;padding:14px;margin:4px 0 14px}.gxc summary{cursor:pointer;margin-top:8px}
+.gxl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.gxn{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
 .persw{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:inherit}
 .persw .perold{background:#fde68a;color:#7c4a03;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:4px}
 .sd-per{padding:4px 12px 0}.sd-per .persw{width:100%;text-align:left;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#fff;font-size:13px}
@@ -1556,8 +1558,8 @@ function vInsignias(g,head){
 /* --- participación en el blog --- */
 let partCache=null,partF={p:'',q:''},partAbierto=null;
 const PART_NIV={alta:{n:'Alta',c:'#15803d',b:'#dcfce7'},media:{n:'Media',c:'#1d4ed8',b:'#dbeafe'},baja:{n:'Baja',c:'#c2410c',b:'#ffedd5'},nula:{n:'Sin participación',c:'#b91c1c',b:'#fee2e2'}};
-const tipoEv=a=>/^Entr/i.test(a)?'in':/^Vio video/i.test(a)?'vid':/^Abri/i.test(a)?'arc':/^Autoeval/i.test(a)?'auto':/^Pr[aá]ctica/i.test(a)?'prac':/^Us[oó] simulador/i.test(a)?'sim':/^Insignia/i.test(a)?'ins':'otro';
-const EV_ICO={in:'🚪',vid:'🎬',arc:'📄',auto:'📝',prac:'✏️',sim:'🧪',ins:'🏅',otro:'•'};
+const tipoEv=a=>/^Gu[ií]a examen/i.test(a)?'guia':/^Entr/i.test(a)?'in':/^Vio video/i.test(a)?'vid':/^Abri/i.test(a)?'arc':/^Autoeval/i.test(a)?'auto':/^Pr[aá]ctica/i.test(a)?'prac':/^Us[oó] simulador/i.test(a)?'sim':/^Insignia/i.test(a)?'ins':'otro';
+const EV_ICO={guia:'🎯',in:'🚪',vid:'🎬',arc:'📄',auto:'📝',prac:'✏️',sim:'🧪',ins:'🏅',otro:'•'};
 function emparejarBlog(g,datos){   // mismo criterio y mismas asignaciones a mano que en Insignias
   g.insMap=g.insMap||{};const al=activos(g);
   datos.forEach(e=>{const k=normal(e.nombre)+'|'+normal(e.grupo);e.k=k;
@@ -1573,11 +1575,13 @@ function partResumen(g,datos,p){
     const prac=de('prac').filter(v=>!/incompleta/i.test(v[2])),pn=prac.map(v=>{const m=v[2].match(/(\d+(?:\.\d+)?)\s*\/\s*10/);return m?+m[1]:null;}).filter(x=>x!=null);
     const au=de('auto').map(v=>{const m=v[2].match(/(\d)\s*\/\s*5/);return m?+m[1]:null;}).filter(x=>x!=null);
     const ins={};de('ins').forEach(v=>{const cl=v[2].replace(/\s*·\s*\d+(\.\d+)?\s*pts?\s*$/i,'').trim(),m=v[2].match(/(\d+(?:\.\d+)?)\s*pts?\s*$/i);if(!(cl in ins))ins[cl]={pts:m?+m[1]:0,t:v[1],f:v[0]};});
+    const gx=de('guia'),gT=new Set(gx.map(v=>v[2]).filter(d=>!/^Autoevaluaci/i.test(d)).map(d=>d.replace(/:.*$/,''))).size,
+      gA=gx.map(v=>{const m=v[2].match(/^Autoevaluaci[oó]n:\s*(\d+)\s*\/\s*10/i);return m?{n:+m[1],f:v[0]}:null;}).filter(Boolean).pop()||null;
     const nI=Object.keys(ins).length,dias=new Set(ev.map(v=>v[0].slice(0,10))).size;
     const niv=!ev.length?'nula':(dias>=5||nI>=4)?'alta':(dias>=2||nI>=1)?'media':'baja';
     R[a.id]={ev,dias,vid:dist('vid'),arc:dist('arc'),prac:prac.length,pProm:pn.length?pn.reduce((s,x)=>s+x,0)/pn.length:null,auto:au.length,aProm:au.length?au.reduce((s,x)=>s+x,0)/au.length:null,sim:dist('sim'),ins,nI,
       bro:Object.values(ins).filter(o=>/bronce/i.test(o.t)).length,pla:Object.values(ins).filter(o=>/plata/i.test(o.t)).length,oro:Object.values(ins).filter(o=>/oro/i.test(o.t)).length,esp:Object.values(ins).filter(o=>/especial/i.test(o.t)).length,
-      pts:Object.values(ins).reduce((s,o)=>s+o.pts,0),ult:ev.length?ev[ev.length-1][0]:'',niv};
+      pts:Object.values(ins).reduce((s,o)=>s+o.pts,0),gT,gA,ult:ev.length?ev[ev.length-1][0]:'',niv};
   });
   return R;
 }
@@ -1617,6 +1621,7 @@ function vBlog(g,head){
       '<div class="chips" style="margin:6px 0 4px">'+Object.keys(PART_NIV).map(k=>nivChip(k).replace('</span>',': '+cnt[k]+'</span>')).join('')+'</div>'+
       '<p class="muted" style="margin:0 0 10px;font-size:13px">Alta: 5 días o más, o 4+ insignias · Media: 2–4 días o alguna insignia · Baja: entró solo un día · Sin participación: ningún registro en el periodo.</p>';
     t+='<div class="row" style="margin:8px 0"><button class="btn sm" id="b-print">🖨️ Imprimir / PDF</button><button class="btn sm" id="b-wa" style="background:#128c4a">📲 WhatsApp</button><button class="btn sm sec" id="b-csv">⬇️ Excel</button></div>';
+    if(g.materia==='PM1'||al.some(a=>R[a.id].gT||R[a.id].gA))t+=guiaCard(g,al,R);
     const lista=al.filter(a=>!q||normal(a.nombre).includes(q));
     t+='<div class="tw"><table><thead><tr><th>Alumno</th><th class="num" title="Días que entró">Días</th><th class="num" title="Videos vistos">🎬</th><th class="num" title="Prácticas (promedio /10)">✏️ Práct.</th><th class="num" title="Autoevaluaciones (promedio /5)">📝 Autoev.</th><th class="num" title="Simuladores usados">🧪</th><th class="num" title="Insignias bronce · plata · oro · especiales">🏅 Insignias</th><th class="num">Pts</th><th>Última</th><th>Nivel</th></tr></thead><tbody>'+
       lista.map(a=>{const r=R[a.id];return '<tr class="click" data-b="'+a.id+'"><td class="nm">'+esc(a.nombre)+'</td><td class="num">'+(r.dias||'—')+'</td><td class="num">'+(r.vid||'—')+'</td><td class="num">'+(r.prac?r.prac+(r.pProm!=null?' <span class="muted">('+f1(r.pProm)+')</span>':''):'—')+'</td><td class="num">'+(r.auto?r.auto+(r.aProm!=null?' <span class="muted">('+f1(r.aProm)+')</span>':''):'—')+'</td><td class="num">'+(r.sim||'—')+'</td><td class="num">'+(r.nI?'🥉'+r.bro+' 🥈'+r.pla+' 🥇'+r.oro+(r.esp?' ⭐'+r.esp:''):'—')+'</td><td class="num">'+(r.pts||'—')+'</td><td>'+(r.ult?fcorta(r.ult.slice(0,10)):'—')+'</td><td>'+nivChip(r.niv)+'</td></tr>'+
@@ -1626,6 +1631,8 @@ function vBlog(g,head){
     const sinId=datos.filter(e=>!e.aid);
     if(sinId.length)t+='<p class="note" style="margin-top:10px">Hay '+sinId.length+' nombre'+(sinId.length===1?'':'s')+' del blog sin identificar. Asígnalos en <a href="#g/'+g.id+'/insignias">⭐ Insignias</a> y se toman en cuenta aquí también.</p>';
     res.innerHTML=t;
+    if($('#gx-cp'))$('#gx-cp').onclick=()=>copiar(guiaTexto(g,al,R),'Lista copiada: pégala en el grupo de WhatsApp');
+    if($('#gx-wa'))$('#gx-wa').onclick=()=>{const a=document.createElement('a');a.href='https://wa.me/?text='+encodeURIComponent(guiaTexto(g,al,R));a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();};
     res.querySelectorAll('[data-b]').forEach(r=>r.onclick=()=>{partAbierto=partAbierto===r.dataset.b?null:r.dataset.b;pinta();});
     $('#b-print').onclick=()=>imprimir(partImprimir(g,R,cnt,pf),'Participacion_blog_'+archivoSeguro(g.nombre));
     $('#b-wa').onclick=()=>enviarWhatsApp(g,partTexto(g,R,cnt));
@@ -1635,6 +1642,25 @@ function vBlog(g,head){
   }
   cargar();
 }
+/* --- 🎯 control de la guía interactiva del examen global (blog PM1) --- */
+const GX_TEMAS=9;
+function guiaGrupos(al,R){const fin=al.filter(a=>R[a.id].gA),pro=al.filter(a=>!R[a.id].gA&&R[a.id].gT),nada=al.filter(a=>!R[a.id].gA&&!R[a.id].gT);return {fin,pro,nada};}
+function guiaCard(g,al,R){
+  const {fin,pro,nada}=guiaGrupos(al,R),prom=fin.length?fin.reduce((s,a)=>s+R[a.id].gA.n,0)/fin.length:null;
+  const bajo=fin.filter(a=>R[a.id].gA.n<7).sort((x,y)=>R[x.id].gA.n-R[y.id].gA.n);
+  const li=(L,f)=>L.length?L.map(a=>'<span class="gxn">'+esc(a.nombre)+(f?' <b>'+f(a)+'</b>':'')+'</span>').join(''):'<span class="muted">Nadie</span>';
+  return '<div class="gxc"><h3 style="margin:0 0 4px">🎯 Guía del examen global</h3><p class="muted" style="margin:0 0 10px;font-size:13px">Quién la ha hecho en el blog. Cuenta los 9 temas y la autoevaluación final (10 reactivos, calificación a la primera).</p>'+
+    '<div class="stat istat" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div><span>Terminaron</span><b style="color:#15803d">'+fin.length+'/'+al.length+'</b></div><div><span>En proceso</span><b style="color:#b45309">'+pro.length+'</b></div><div><span>Sin empezar</span><b style="color:#b91c1c">'+nada.length+'</b></div><div><span>Promedio autoevaluación</span><b>'+(prom==null?'—':f1(prom)+'/10')+'</b></div></div>'+
+    '<details open><summary><b>Sin empezar ('+nada.length+')</b></summary><div class="gxl">'+li(nada)+'</div></details>'+
+    '<details><summary><b>En proceso ('+pro.length+')</b></summary><div class="gxl">'+li(pro,a=>R[a.id].gT+'/'+GX_TEMAS+' temas')+'</div></details>'+
+    '<details><summary><b>Terminaron ('+fin.length+')</b>'+(bajo.length?' · <span style="color:#b91c1c">'+bajo.length+' con menos de 7</span>':'')+'</summary><div class="gxl">'+li([...fin].sort((x,y)=>R[x.id].gA.n-R[y.id].gA.n),a=>R[a.id].gA.n+'/10')+'</div></details>'+
+    '<div class="row" style="margin-top:10px"><button class="btn sm" id="gx-wa" style="background:#128c4a">📲 Recordatorio por WhatsApp</button><button class="btn sm sec" id="gx-cp">📋 Copiar lista de pendientes</button></div></div>';
+}
+function guiaTexto(g,al,R){const {fin,pro,nada}=guiaGrupos(al,R),url=BLOGS.PM1.url+'#guia-examen';
+  let t='📘 *Guía del examen global · Grupo '+g.nombre+'*\nRepásala en el blog (pestaña Práctica): '+url+'\n\n✅ Ya la terminaron: '+fin.length+' de '+al.length+'.';
+  if(nada.length)t+='\n\n⏳ *Aún no la empiezan:*\n'+nada.map(a=>'• '+a.nombre).join('\n');
+  if(pro.length)t+='\n\n✏️ *Les falta terminarla:*\n'+pro.map(a=>'• '+a.nombre+' ('+R[a.id].gT+'/'+GX_TEMAS+' temas)').join('\n');
+  return t+'\n\nRecuerden registrarse con su nombre completo para que cuente.';}
 function partDetalle(g,a,r){
   if(!r.ev.length)return '<span class="muted">Sin registros en el periodo.</span>';
   return '<div style="max-height:260px;overflow:auto;font-size:14px">'+[...r.ev].reverse().slice(0,40).map(v=>'<div>'+EV_ICO[tipoEv(v[1])]+' <b>'+fcorta(v[0].slice(0,10))+' '+esc(v[0].slice(11,16))+'</b> · '+esc(v[1])+(v[2]?' <span class="muted">— '+esc(v[2])+'</span>':'')+'</div>').join('')+(r.ev.length>40?'<div class="muted">… y '+(r.ev.length-40)+' registros más</div>':'')+'</div>'+
@@ -1663,7 +1689,7 @@ const BLOGS={
   pf:{pf1:'PF1 Lógica matemática',pf2:'PF2 El concepto de conteo',pf3:'PF3 Naturales y enteros',pf4:'PF4 Fracciones y porcentajes',pf5:'PF5 Potencias y raíces',pf6:'PF6 La medición',pf7:'PF7 Operaciones combinadas'},
   links:[['archivos/Leyes_exponentes_radicales_PM1.pdf','Tabla de leyes de exponentes y radicales'],['archivos/Cuadernillo_PM1.pdf','Cuadernillo de ejercicios'],['archivos/Cuadernillo_Paso_a_Paso_PM1.pdf','Cuadernillo paso a paso'],
     ['archivos/PF1.pdf','Presentación PF1'],['archivos/PF2.pdf','Presentación PF2'],['archivos/PF3.pdf','Presentación PF3'],['archivos/PF4.pdf','Presentación PF4'],['archivos/PF5.pdf','Presentación PF5'],['archivos/PF6.pdf','Presentación PF6'],['archivos/PF7.pdf','Presentación PF7'],
-    ['#interes','Problemas de interés simple y compuesto'],['#practica','Práctica sin límite'],['#autoevaluacion','Autoevaluaciones'],['#simuladores','Simuladores'],['#videos','Videos']]},
+    ['#guia-examen','Guía interactiva del examen global'],['#interes','Problemas de interés simple y compuesto'],['#practica','Práctica sin límite'],['#autoevaluacion','Autoevaluaciones'],['#simuladores','Simuladores'],['#videos','Videos']]},
  PM2:{n:'Pensamiento Matemático II',corto:'PM II',mat:'PM2',url:BASEB+'pensamiento-matematico-2/',temas:true,
   pf:{pf1:'PF1 Lenguaje algebraico',pf2:'PF2 Expresiones algebraicas',pf3:'PF3 Monomios y binomios',pf4:'PF4 Trinomios y polinomios',pf5:'PF5 Álgebra en la vida diaria',pf6:'PF6 Igualdad y ecuación'},
   links:[['archivos/Cuadernillo_PM2.pdf','Cuadernillo de ejercicios'],['archivos/Cuadernillo_Paso_a_Paso_PM2.pdf','Cuadernillo paso a paso'],
