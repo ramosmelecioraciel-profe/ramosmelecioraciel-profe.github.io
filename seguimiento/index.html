@@ -1149,13 +1149,14 @@ async function armarDocx(parts,titulo){
   z.file('word/document.xml',doc);z.file('word/styles.xml',styles);z.file('word/footer1.xml',foot);
   return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }
-async function compartirArchivo(blob,nombre,texto){   // celular: abre el menú para compartir (WhatsApp); computadora: descarga y abre WhatsApp
+async function compartirArchivo(blob,nombre,texto,num){   // celular: abre el menú para compartir (WhatsApp); computadora: descarga y abre WhatsApp
   const file=new File([blob],nombre,{type:blob.type});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
     try{await navigator.share({files:[file],title:nombre,text:texto});toast('Elige WhatsApp y el chat');return;}catch(e){if(e&&e.name==='AbortError')return;}}
   descargar(nombre,blob);
-  const a=document.createElement('a');a.href='https://wa.me/?text='+encodeURIComponent(texto+'\n\n(Adjunto el archivo de Word: '+nombre+')');a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
-  toast('Se descargó el Word. En WhatsApp elige el chat y adjunta el archivo con el clip 📎');
+  const n=String(num||'').replace(/\D/g,''),tipoA=/\.xlsx$/i.test(nombre)?'Excel':'Word';
+  const a=document.createElement('a');a.href='https://wa.me/'+(n?(n.length===10?'52'+n:n):'')+'?text='+encodeURIComponent(texto+'\n\n(Adjunto el archivo de '+tipoA+': '+nombre+')');a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+  toast('Se descargó el archivo. En WhatsApp '+(n?'':'elige el chat y ')+'adjúntalo con el clip 📎');
 }
 function docEscala(g){
   const PF=S.perfil||{},P=[...Array(g.parciales)].map((_,i)=>i+1),Rs=P.map(q=>rubros(g,q));
@@ -2253,14 +2254,23 @@ function tablaFormato(g,p){
   h+='<p class="muted" style="font-size:13px;margin-top:8px">'+al.length+' alumnos · '+its.length+(its.length===1?' actividad':' actividades')+(nc?' · '+nc+' con NC (no cursó)':'')+'. Celdas rosas: sin entregar · rojo: menos de 6 · ⏰: entregó tarde (ya con su penalización).'+(sinEx&&its.length?' <b>Todavía no hay examen capturado:</b> la calificación final (en gris) es la que tu Excel calcula por ahora, sin examen.':'')+'</p>';
   return h;
 }
+function textoFormatoOrient(g,p){
+  const al=activos(g).filter(a=>!esNC(g,a.id,p)),C=al.map(a=>({a,c:calif(g,a.id,p)})),con=C.filter(x=>esNum(x.c.fin)&&(x.c.hayExam||itemsNoExam(g,p).length));
+  const rep=con.filter(x=>x.c.fin<6).sort((x,y)=>x.a.nombre.localeCompare(y.a.nombre,'es')),sinEx=!C.some(x=>x.c.hayExam);
+  let t='📊 *Calificaciones del Parcial '+p+'*'+(sinEx?' (preliminares, sin examen)':'')+'\n'+matNom(g.materia)+' · Grupo '+g.nombre+'\nDocente: '+((S.perfil||{}).docente||'')+'\n\n'+
+    'Alumnos: '+al.length+' · Aprobados: '+(con.length-rep.length)+' · Reprobados: '+rep.length;
+  if(con.length)t+=' · Promedio: '+f1(con.reduce((s,x)=>s+x.c.fin,0)/con.length);
+  if(rep.length)t+='\n\n*Reprobados:*\n'+rep.map(x=>'• '+x.a.nombre+' — '+x.c.fin+(x.c.pend.length?' ('+x.c.pend.length+' act. sin entregar)':'')).join('\n');
+  return t+'\n\nLes comparto el formato de calificaciones.';}
 function vFormato(g,head){
   const p=fmtP[g.id]&&fmtP[g.id]<=g.parciales?fmtP[g.id]:pHoy(g);
   let h=head+'<div class="card row" style="align-items:center;gap:8px;flex-wrap:wrap"><b>👁 Vista previa del formato</b><select class="in" id="fm-p" style="width:auto">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===p?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select>'+
-    '<span style="flex:1"></span><button class="btn sm sec" id="fm-pr">🖨️ Imprimir</button><button class="btn sm xl" id="fm-xl">⬇ Descargar Excel</button><a class="btn sm sec" href="#g/'+g.id+'/rep">← Reportes</a></div>';
+    '<span style="flex:1"></span><button class="btn sm sec" id="fm-pr">🖨️ Imprimir</button><button class="btn sm xl" id="fm-xl">⬇ Descargar Excel</button><button class="btn sm" id="fm-wa" style="background:#128c4a">📲 Enviar a orientación</button><a class="btn sm sec" href="#g/'+g.id+'/rep">← Reportes</a></div>';
   h+='<div class="card" style="padding:12px">'+tablaFormato(g,p)+'</div>';
   app.innerHTML=h;
   $('#fm-p').onchange=e=>{fmtP[g.id]=+e.target.value;render();};
   $('#fm-xl').onclick=()=>exportarFormato(g,p);
+  $('#fm-wa').onclick=()=>exportarFormato(g,p,'wa');
   $('#fm-pr').onclick=()=>imprimir('<style>@page{size:letter landscape;margin:8mm}'+FMT_CSS+'</style>'+tablaFormato(g,p),'Formato_'+archivoSeguro(g.nombre)+'_P'+p);
 }
 const FMT_CSS=`.fmt-h{text-align:center;margin-bottom:8px}.fmt-esc{font-weight:800;font-size:15px}.fmt-t{font-weight:800;font-size:14px;margin:2px 0 6px}
@@ -2379,14 +2389,16 @@ function cargarJSZip(){
   return new Promise((ok,mal)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=()=>mal(new Error('jszip'));document.head.appendChild(s);});
 }
 const HOJAS_P={1:'Calif. 1er Parcial',2:'Calif. 2do Parcial',3:'Calif. 3er Parcial'};
-async function exportarFormato(g,cual){   // cual: 1|2|3 = un parcial · 'parciales' = los 3 · 'completo' = todo el formato
+async function exportarFormato(g,cual,modo){   // cual: 1|2|3 = un parcial · 'parciales' = los 3 · 'completo' = todo el formato
   toast('Preparando tu archivo…');
   try{
     await cargarJSZip();
     const parc=cual==='completo'?null:cual==='parciales'?[1,2,3].filter(q=>q<=g.parciales):[cual];
     const res=await llenarFormato(await formatoActual(),g,{parciales:parc});
     const pre=cual==='completo'?'Control_':cual==='parciales'?'Calificaciones_':'Calif_Parcial'+cual+'_';
-    descargar(pre+archivoSeguro(matCorto(g.materia)+'_Grupo_'+g.nombre)+'.xlsx',res.blob);
+    const nom=pre+archivoSeguro(matCorto(g.materia)+'_Grupo_'+g.nombre)+'.xlsx';
+    if(modo==='wa'){await compartirArchivo(res.blob,nom,textoFormatoOrient(g,cual),g.waOrient);return;}
+    descargar(nom,res.blob);
     toast(res.avisos.length?res.avisos.join(' · '):'Listo: se descargó tu formato de Excel');
   }catch(e){console.error(e);toast(e.message==='sinhojas'?'Tu formato no tiene hojas de calificaciones ("Calif. 1er Parcial"…).':'No se pudo crear el archivo. Revisa tu conexión a internet.');}
 }
