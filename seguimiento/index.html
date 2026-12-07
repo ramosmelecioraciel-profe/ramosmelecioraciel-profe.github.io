@@ -2281,6 +2281,9 @@ function pdfDeCanvases(canvases,wPt,hPt){
   push(x+'trailer\n<< /Size '+tot+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
   return new Blob(parts,{type:'application/pdf'});
 }
+function reloj(x,cx,cy){   // relojito de entrega a destiempo
+  x.save();x.strokeStyle='#d97706';x.fillStyle='#fff7ed';x.lineWidth=1;x.beginPath();x.arc(cx,cy,3.6,0,Math.PI*2);x.fill();x.stroke();
+  x.beginPath();x.moveTo(cx,cy);x.lineTo(cx,cy-2.4);x.moveTo(cx,cy);x.lineTo(cx+1.8,cy+.6);x.lineWidth=.8;x.stroke();x.restore();}
 function pdfFormato(g,p){
   const W=792,H=612,K=2.5,M=28,PF=S.perfil||{},al=activos(g),its=itemsNoExam(g,p);
   const mk=()=>{const c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='middle';return [c,x];};
@@ -2293,7 +2296,7 @@ function pdfFormato(g,p){
     if(esNC(g,x.id,p))return {nc:1,v:[i+1,x.nombre,...its.map(()=>'NC'),'','','','','NC']};
     const c=calif(g,x.id,p),E=c.total==null?null:c.total-(c.exam||0),G=c.exam,Fa=asis(g,x.id,p).F,n2=v=>esNum(v)?String(Math.round(v*100)/100):'';
     return {c,v:[i+1,x.nombre,...its.map(a=>{const v=notaEf(g,a,x.id);return esNum(v)?fpt(v):'';}),n2(E),n2(G),n2(E!=null||G!=null?(E||0)+(G||0):null),Fa||'',(its.length||c.hayExam)&&esNum(c.fin)?String(c.fin):''],
-      emp:its.map(a=>!esNum(notaEf(g,a,x.id))&&!antesAlta(g,x.id,a)),low:its.map(a=>{const v=notaEf(g,a,x.id);return esNum(v)&&v/actMax(a)<0.6;})};});
+      emp:its.map(a=>!esNum(notaEf(g,a,x.id))&&!antesAlta(g,x.id,a)),tar:its.map(a=>esTarde(a,x.id)),low:its.map(a=>{const v=notaEf(g,a,x.id);return esNum(v)&&v/actMax(a)<0.6;})};});
   const RH=15,HH=40,top0=86,porHoja=Math.max(1,Math.floor((H-top0-HH-40)/RH)),hojas=Math.max(1,Math.ceil(filas.length/porHoja)),out=[];
   for(let h=0;h<hojas;h++){const [cv,x]=mk();
     x.fillStyle='#111';x.textAlign='center';x.font='bold 13px '+F;x.fillText((PF.escuela||'Preparatoria Oficial Núm. 252').toUpperCase(),W/2,M+6);
@@ -2310,9 +2313,14 @@ function pdfFormato(g,p){
       if(f.nc)bg='#f1f2f4';else if(c.act&&f.emp[ai])bg='#fde2e2';else if(c.fin)bg='#fff2cc';
       x.fillStyle=bg;x.fillRect(X,Y,c.w,RH);x.strokeStyle='#b8bfcc';x.lineWidth=.5;x.strokeRect(X,Y,c.w,RH);
       const v=f.v[ci];x.fillStyle=f.nc?'#6b7280':(c.act&&f.low&&f.low[ai])||(c.fin&&+v<6&&v!=='')?'#b91c1c':'#111';
-      x.font=(c.fin?'bold 10px ':c.l?'8.5px ':'9px ')+F;x.textAlign=c.l?'left':'center';x.fillText(fit(x,v,c.w-6),c.l?X+4:X+c.w/2,Y+RH/2+.5);X+=c.w;});Y+=RH;});
+      x.font=(c.fin?'bold 10px ':c.l?'8.5px ':'9px ')+F;x.textAlign=c.l?'left':'center';
+      const tarde=c.act&&f.tar&&f.tar[ai]&&v!=='';
+      x.fillText(fit(x,v,c.w-(tarde?14:6)),c.l?X+4:X+c.w/2-(tarde?4:0),Y+RH/2+.5);
+      if(tarde)reloj(x,X+c.w-6.5,Y+RH/2);
+      X+=c.w;});Y+=RH;});
     x.textAlign='left';x.fillStyle='#555';x.font='8px '+F;
-    x.fillText((filas.some(f=>f.c&&f.c.hayExam)?'':'SIN EXAMEN CAPTURADO: la calificación final es preliminar · ')+'Rosa: actividad sin entregar · Rojo: menos de 6 · NC: no cursó el parcial · Generado el '+fcorta(hoy())+' con Seguimiento',M,H-M+6);
+    reloj(x,M+4,H-M-8);x.fillText('= entregó a destiempo (la calificación ya trae su penalización)',M+11,H-M-8);
+    x.fillText((filas.some(f=>f.c&&f.c.hayExam)?'':'SIN EXAMEN CAPTURADO: la calificación final es preliminar · ')+'Rosa: sin entregar · Rojo: menos de 6 · NC: no cursó el parcial · Generado el '+fcorta(hoy()),M,H-M+6);
     x.textAlign='right';x.fillText('Hoja '+(h+1)+' de '+hojas,W-M,H-M+6);
     out.push(cv);}
   return pdfDeCanvases(out,W,H);
