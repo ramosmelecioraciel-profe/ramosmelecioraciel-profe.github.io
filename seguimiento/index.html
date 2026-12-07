@@ -1196,7 +1196,7 @@ async function enviarEscalaWord(g,soloDescargar){
   let blob;try{blob=await armarDocx(docEscala(g),'Escala de evaluación · '+matNom(g.materia)+' · Grupo '+g.nombre);}catch(e){toast('Se necesita internet para armar el archivo de Word');return;}
   const nombre='Escala_evaluacion_'+archivoSeguro(matCorto(g.materia))+'_Grupo_'+archivoSeguro(g.nombre)+'.docx';
   if(soloDescargar){descargar(nombre,blob);toast('Escala en Word descargada');return;}
-  compartirArchivo(blob,nombre,'Escala de evaluación de '+matNom(g.materia)+' · Grupo '+g.nombre+' ('+perNom(perG(g))+').');
+  compartirListo(blob,nombre,'Escala de evaluación de '+matNom(g.materia)+' · Grupo '+g.nombre+' ('+perNom(perG(g))+').');
 }
 function render(){
   const r=ruta();
@@ -2261,16 +2261,97 @@ function textoFormatoOrient(g,p){
     'Alumnos: '+al.length+' · Aprobados: '+(con.length-rep.length)+' · Reprobados: '+rep.length;
   if(con.length)t+=' · Promedio: '+f1(con.reduce((s,x)=>s+x.c.fin,0)/con.length);
   if(rep.length)t+='\n\n*Reprobados:*\n'+rep.map(x=>'• '+x.a.nombre+' — '+x.c.fin+(x.c.pend.length?' ('+x.c.pend.length+' act. sin entregar)':'')).join('\n');
-  return t+'\n\nLes comparto el formato de calificaciones.';}
+  return t+'\n\nLes comparto el formato de calificaciones en PDF.';}
+/* --- PDF sin librerías: se dibuja cada hoja en un canvas y se arma el PDF con las imágenes --- */
+function pdfDeCanvases(canvases,wPt,hPt){
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const push=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length;};
+  const b64=d=>{const s=atob(d.split(',')[1]);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;};
+  const n=canvases.length,obj=k=>{offs[k]=len;};
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1);push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  obj(2);push('2 0 obj\n<< /Type /Pages /Count '+n+' /Kids ['+canvases.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>\nendobj\n');
+  canvases.forEach((cv,i)=>{const pg=3+i*3,ct=pg+1,im=pg+2,jpg=b64(cv.toDataURL('image/jpeg',0.92));
+    const cs='q '+wPt+' 0 0 '+hPt+' 0 0 cm /Im0 Do Q';
+    obj(pg);push(pg+' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+wPt+' '+hPt+'] /Resources << /XObject << /Im0 '+im+' 0 R >> >> /Contents '+ct+' 0 R >>\nendobj\n');
+    obj(ct);push(ct+' 0 obj\n<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream\nendobj\n');
+    obj(im);push(im+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+cv.width+' /Height '+cv.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n');push(jpg);push('\nendstream\nendobj\n');});
+  const tot=3+n*3,xref=len;
+  let x='xref\n0 '+tot+'\n0000000000 65535 f \n';for(let k=1;k<tot;k++)x+=String(offs[k]).padStart(10,'0')+' 00000 n \n';
+  push(x+'trailer\n<< /Size '+tot+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'});
+}
+function pdfFormato(g,p){
+  const W=792,H=612,K=2.5,M=28,PF=S.perfil||{},al=activos(g),its=itemsNoExam(g,p);
+  const mk=()=>{const c=document.createElement('canvas');c.width=W*K;c.height=H*K;const x=c.getContext('2d');x.scale(K,K);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='middle';return [c,x];};
+  const F='Arial, Helvetica, sans-serif',fit=(x,t,w)=>{t=String(t);if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…';};
+  // columnas
+  const fix=[['No.',22],['NOMBRE DEL ALUMNO',0]],fin=[['SUMA DE\nESCALA',40],['CAL. DE\nEXAMEN',40],['TOTAL',34],['FALTAS',34],['CAL.\nFINAL',38]];
+  const libre=W-2*M-22-fin.reduce((s,c)=>s+c[1],0);let wa=its.length?Math.min(46,Math.max(22,(libre-170)/its.length)):0,wn=libre-wa*its.length;if(wn<150){wa=its.length?(libre-150)/its.length:0;wn=150;}
+  const cols=[{t:'No.',w:22},{t:'NOMBRE DEL ALUMNO',w:wn,l:1},...its.map(a=>({t:etiq(g,a),sub:a.nombre,w:wa,act:a})),...fin.map(c=>({t:c[0],w:c[1],fin:c[0].startsWith('CAL.\nFINAL')}))];
+  const filas=al.map((x,i)=>{
+    if(esNC(g,x.id,p))return {nc:1,v:[i+1,x.nombre,...its.map(()=>'NC'),'','','','','NC']};
+    const c=calif(g,x.id,p),E=c.total==null?null:c.total-(c.exam||0),G=c.exam,Fa=asis(g,x.id,p).F,n2=v=>esNum(v)?String(Math.round(v*100)/100):'';
+    return {c,v:[i+1,x.nombre,...its.map(a=>{const v=notaEf(g,a,x.id);return esNum(v)?fpt(v):'';}),n2(E),n2(G),n2(E!=null||G!=null?(E||0)+(G||0):null),Fa||'',(its.length||c.hayExam)&&esNum(c.fin)?String(c.fin):''],
+      emp:its.map(a=>!esNum(notaEf(g,a,x.id))&&!antesAlta(g,x.id,a)),low:its.map(a=>{const v=notaEf(g,a,x.id);return esNum(v)&&v/actMax(a)<0.6;})};});
+  const RH=15,HH=40,top0=86,porHoja=Math.max(1,Math.floor((H-top0-HH-40)/RH)),hojas=Math.max(1,Math.ceil(filas.length/porHoja)),out=[];
+  for(let h=0;h<hojas;h++){const [cv,x]=mk();
+    x.fillStyle='#111';x.textAlign='center';x.font='bold 13px '+F;x.fillText((PF.escuela||'Preparatoria Oficial Núm. 252').toUpperCase(),W/2,M+6);
+    x.font='bold 12px '+F;x.fillText('CALIFICACIONES DEL '+['','1ER','2DO','3ER','4TO'][p]+' PARCIAL',W/2,M+24);
+    x.font='9.5px '+F;x.fillText('SEMESTRE: '+(g.semestre||'')+'     GRUPO: '+g.nombre+'     ASIGNATURA: '+matNom(g.materia).toUpperCase()+'     PROFESOR: '+(PF.docente||'').toUpperCase()+'     '+perNom(perG(g)),W/2,M+40);
+    let X=M,Y=top0;
+    cols.forEach(c=>{x.fillStyle=c.fin?'#fde9a8':'#d9ead3';x.fillRect(X,Y,c.w,HH);x.strokeStyle='#8a94a6';x.lineWidth=.6;x.strokeRect(X,Y,c.w,HH);x.fillStyle='#111';x.textAlign='center';
+      if(c.act){x.font='bold 8px '+F;x.fillText(fit(x,c.t,c.w-3),X+c.w/2,Y+8);x.font='6.5px '+F;const w=c.w-3,ws=String(c.sub).split(/\s+/);let L=[],cur='';ws.forEach(t=>{const tt=cur?cur+' '+t:t;if(x.measureText(tt).width>w&&cur){L.push(cur);cur=t;}else cur=tt;});if(cur)L.push(cur);L=L.slice(0,3);L.forEach((l,i)=>x.fillText(fit(x,l,w),X+c.w/2,Y+18+i*7.5));}
+      else{x.font='bold 8px '+F;const L=c.t.split('\n');L.forEach((l,i)=>x.fillText(l,X+c.w/2,Y+HH/2+(i-(L.length-1)/2)*10));}
+      X+=c.w;});
+    Y+=HH;
+    filas.slice(h*porHoja,(h+1)*porHoja).forEach((f,ri)=>{X=M;cols.forEach((c,ci)=>{
+      let bg=ri%2?'#fafafa':'#fff';const ai=ci-2;
+      if(f.nc)bg='#f1f2f4';else if(c.act&&f.emp[ai])bg='#fde2e2';else if(c.fin)bg='#fff2cc';
+      x.fillStyle=bg;x.fillRect(X,Y,c.w,RH);x.strokeStyle='#b8bfcc';x.lineWidth=.5;x.strokeRect(X,Y,c.w,RH);
+      const v=f.v[ci];x.fillStyle=f.nc?'#6b7280':(c.act&&f.low&&f.low[ai])||(c.fin&&+v<6&&v!=='')?'#b91c1c':'#111';
+      x.font=(c.fin?'bold 10px ':c.l?'8.5px ':'9px ')+F;x.textAlign=c.l?'left':'center';x.fillText(fit(x,v,c.w-6),c.l?X+4:X+c.w/2,Y+RH/2+.5);X+=c.w;});Y+=RH;});
+    x.textAlign='left';x.fillStyle='#555';x.font='8px '+F;
+    x.fillText((filas.some(f=>f.c&&f.c.hayExam)?'':'SIN EXAMEN CAPTURADO: la calificación final es preliminar · ')+'Rosa: actividad sin entregar · Rojo: menos de 6 · NC: no cursó el parcial · Generado el '+fcorta(hoy())+' con Seguimiento',M,H-M+6);
+    x.textAlign='right';x.fillText('Hoja '+(h+1)+' de '+hojas,W-M,H-M+6);
+    out.push(cv);}
+  return pdfDeCanvases(out,W,H);
+}
+/* --- compartir en dos pasos: así el toque del usuario abre WhatsApp o el menú de compartir (los navegadores bloquean abrirlos después de esperar) --- */
+function compartirListo(blob,nombre,texto,num){
+  const old=$('#shdlg');if(old)old.remove();
+  const file=new File([blob],nombre,{type:blob.type}),puede=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+  const n=String(num||'').replace(/\D/g,''),wa='https://wa.me/'+(n?(n.length===10?'52'+n:n):'')+'?text='+encodeURIComponent(texto);
+  const o=document.createElement('div');o.id='shdlg';o.className='modal';
+  o.innerHTML='<div class="modal-c"><h3 style="margin-top:0">✅ Archivo listo</h3><p style="margin:0 0 6px"><b>'+esc(nombre)+'</b></p>'+
+    (puede?'<p class="muted" style="margin-top:0">Toca <b>Compartir</b> y elige WhatsApp y el chat'+(n?' de orientación':'')+'. El archivo y el mensaje van juntos.</p>'
+      :'<p class="muted" style="margin-top:0">En la computadora WhatsApp no deja adjuntar solo: toca <b>Abrir WhatsApp</b> (se descarga el archivo y se abre el chat con el mensaje) y adjúntalo con el clip 📎.</p>')+
+    '<div class="row" style="gap:8px;margin-top:10px">'+(puede?'<button class="btn" id="sh-go" style="background:#128c4a">📲 Compartir</button>':'<a class="btn" id="sh-go" style="background:#128c4a" href="'+esc(wa)+'" target="_blank" rel="noopener">📲 Abrir WhatsApp</a>')+
+    '<button class="btn sec" id="sh-dl">⬇ Solo descargar</button><button class="btn sec" id="sh-x">Cerrar</button></div>'+
+    '<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Ver el mensaje</summary><pre style="white-space:pre-wrap;font:inherit;font-size:13px;background:#f6f7f9;border-radius:8px;padding:8px">'+esc(texto)+'</pre><button class="btn sm sec" id="sh-cp">📋 Copiar mensaje</button></details></div>';
+  document.body.appendChild(o);const cerrar=()=>o.remove();
+  o.onclick=e=>{if(e.target===o)cerrar();};$('#sh-x').onclick=cerrar;
+  $('#sh-dl').onclick=()=>{descargar(nombre,blob);cerrar();};
+  $('#sh-cp').onclick=()=>copiar(texto,'Mensaje copiado');
+  $('#sh-go').onclick=async e=>{
+    if(puede){try{await navigator.share({files:[file],title:nombre,text:texto});cerrar();}catch(err){if(err&&err.name!=='AbortError'){toast('No se pudo compartir; se descargó el archivo');descargar(nombre,blob);}}return;}
+    descargar(nombre,blob);setTimeout(cerrar,300);   // el enlace abre WhatsApp en otra pestaña con el mensaje
+  };
+}
+async function enviarFormatoPDF(g,p){
+  toast('Armando el PDF…');
+  let blob;try{blob=pdfFormato(g,p);}catch(e){console.error(e);toast('No se pudo crear el PDF');return;}
+  compartirListo(blob,'Calificaciones_P'+p+'_'+archivoSeguro(matCorto(g.materia)+'_Grupo_'+g.nombre)+'.pdf',textoFormatoOrient(g,p),g.waOrient);
+}
 function vFormato(g,head){
   const p=fmtP[g.id]&&fmtP[g.id]<=g.parciales?fmtP[g.id]:pHoy(g);
   let h=head+'<div class="card row" style="align-items:center;gap:8px;flex-wrap:wrap"><b>👁 Vista previa del formato</b><select class="in" id="fm-p" style="width:auto">'+[...Array(g.parciales)].map((_,i)=>'<option value="'+(i+1)+'"'+(i+1===p?' selected':'')+'>Parcial '+(i+1)+'</option>').join('')+'</select>'+
-    '<span style="flex:1"></span><button class="btn sm sec" id="fm-pr">🖨️ Imprimir</button><button class="btn sm xl" id="fm-xl">⬇ Descargar Excel</button><button class="btn sm" id="fm-wa" style="background:#128c4a">📲 Enviar a orientación</button><a class="btn sm sec" href="#g/'+g.id+'/rep">← Reportes</a></div>';
+    '<span style="flex:1"></span><button class="btn sm sec" id="fm-pr">🖨️ Imprimir</button><button class="btn sm xl" id="fm-xl">⬇ Descargar Excel</button><button class="btn sm" id="fm-wa" style="background:#128c4a">📲 Enviar a orientación (PDF)</button><a class="btn sm sec" href="#g/'+g.id+'/rep">← Reportes</a></div>';
   h+='<div class="card" style="padding:12px">'+tablaFormato(g,p)+'</div>';
   app.innerHTML=h;
   $('#fm-p').onchange=e=>{fmtP[g.id]=+e.target.value;render();};
   $('#fm-xl').onclick=()=>exportarFormato(g,p);
-  $('#fm-wa').onclick=()=>exportarFormato(g,p,'wa');
+  $('#fm-wa').onclick=()=>enviarFormatoPDF(g,p);
   $('#fm-pr').onclick=()=>imprimir('<style>@page{size:letter landscape;margin:8mm}'+FMT_CSS+'</style>'+tablaFormato(g,p),'Formato_'+archivoSeguro(g.nombre)+'_P'+p);
 }
 const FMT_CSS=`.fmt-h{text-align:center;margin-bottom:8px}.fmt-esc{font-weight:800;font-size:15px}.fmt-t{font-weight:800;font-size:14px;margin:2px 0 6px}
