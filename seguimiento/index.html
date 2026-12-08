@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#1d3557">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="logo-alumbra.svg">
-<link rel="icon" type="image/png" sizes="192x192" href="icono-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="alumbra-192.png">
+<link rel="apple-touch-icon" href="alumbra-apple-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Alumbra">
@@ -262,7 +262,7 @@ details.incform>summary{list-style:none}
 <body>
 <header class="top">
   <button id="back" class="iconbtn" aria-label="Regresar" hidden>←</button>
-  <img src="icono-192.png" alt="Alumbra" class="top-logo" id="toplogo">
+  <img src="alumbra-192.png" alt="Alumbra" class="top-logo" id="toplogo">
   <h1 id="ttl">Alumbra</h1>
   <span id="sync" class="sync" role="status"></span>
   <button id="cfg" class="iconbtn" aria-label="Conexión y respaldo">⚙</button>
@@ -1010,7 +1010,7 @@ function pintaSide(){
   const sd=$('#side');if(!sd||!uiPanel())return;const r=ruta(),k=r[0]||'';
   const orden=[...misGrupos()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
   const it=(h,ico,t,on)=>'<a href="#'+h+'"'+(on?' aria-current="page"':'')+'><span>'+ico+'</span>'+t+'</a>';
-  sd.innerHTML='<div class="sd-brand"><img src="icono-192.png" alt="" class="sd-logo"><div><b>Alumbra</b><span>'+esc((S.perfil&&S.perfil.docente)||'Docente')+'</span></div></div>'+
+  sd.innerHTML='<div class="sd-brand"><img src="alumbra-192.png" alt="" class="sd-logo"><div><b>Alumbra</b><span>'+esc((S.perfil&&S.perfil.docente)||'Docente')+'</span></div></div>'+
     '<button type="button" class="sd-bus" id="sd-bus"><span>🔎 Buscar…</span><kbd>Ctrl K</kbd></button>'+
     '<nav class="sd-nav">'+it('','📊','Panel',k==='')+it('grupos','👥','Grupos',k==='grupos'||k==='nuevo')+it('blog','📢','Blogs',k==='blog')+it('reportes','📄','Reportes',k==='reportes')+it('horario','⏰','Horario',k==='horario')+it('ajustes','⚙️','Ajustes',k==='ajustes')+'</nav>'+
     '<div class="sd-per">'+perChip()+'</div><div class="sd-h">Mis grupos</div><nav class="sd-g">'+orden.map(g=>'<a href="#g/'+g.id+'/lista"'+((k==='g'||k==='a')&&r[1]===g.id?' aria-current="page"':'')+'><i style="background:'+matCol(g.materia)+'"></i>'+esc(g.nombre)+' <small>'+esc(matCorto(g.materia))+'</small></a>').join('')+'</nav>';
