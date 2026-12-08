@@ -608,7 +608,7 @@ function notaEf(g,a,aid){   // calificación que cuenta (con penalización si en
   if(a.tipo==='exam'||!a.tarde||!a.tarde[aid])return v;
   const r=reglaDe(g,a),m=actMax(a);let x=v;
   if(r.tipo==='pct')x=v*r.v/100;else if(r.tipo==='max')x=Math.min(v,r.v/10*m);else if(r.tipo==='resta')x=Math.max(0,v-r.v/10*m);
-  return Math.round(x*100)/100;
+  return Math.round(x);   // resultado redondeado: 7.2 → 7, 7.5 → 8
 }
 const esTarde=(a,aid)=>!!(a.tarde&&a.tarde[aid]);
 const calR=v=>{if(v==null||isNaN(v))return null;return v<6?5:Math.min(10,Math.round(v));};   // menos de 6 (aunque sea 5.9) es 5; de 6 en adelante se redondea
@@ -640,6 +640,9 @@ function calif(g,aid,p){
       exam=esNum(ex.notas[aid])?(exMax(ex)>0?ex.notas[aid]/exMax(ex)*r.peso:0):null;det[r.id]=exam;total+=exam||0;}
   }
   const extra=+((g.extra[p]||{})[aid])||0,pe=pondE(g,p),pz=paecP(g,p);
+  // puntos redondeados a entero (34.6 → 35, 34.4 → 34): escala y examen por separado, igual que en el formato de Excel
+  if(hay){const noEx=total-(exam||0);if(exam!=null)exam=Math.round(exam);total=Math.round(noEx)+(exam||0);
+    for(const k in det)if(det[k]!=null)det[k]=Math.round(det[k]);}
   return {RR,det,ac,notas:ac.map(a=>notaEf(g,a,aid)),pend,n:ac.length,pa:pondA(g,p),pe,pp:pondP(g,p),pz,escala:det.act==null?null:det.act,exam,paec:det.paec==null?null:det.paec,
     hayPaec:!!pz&&pondP(g,p)>0,hayExam:hayEx||(pe===0&&hay),extra,total:hay?total:null,fin:hay?calFinal(total+extra*10):null};
 }
@@ -2678,10 +2681,10 @@ async function llenarFormato(buf,g,opts){
       if(!x){[L.cE,L.cF,L.cG,L.cH,L.cI,L.cK,L.cL,L.cM].filter(Boolean).forEach(Lt=>poner(d,Lt+r,null));continue;}
       const E=L.cE+r,G=L.cG+r;
       if(esNC(g,x.id,p)){[L.cE,L.cF,L.cG,L.cK,L.cL,L.cM].filter(Boolean).forEach(Lt=>poner(d,Lt+r,null));if(L.cH)poner(d,L.cH+r,null);for(let k=0;k<MA;k++)if(ua[k])poner(d,AC[k]+r,'NC');poner(d,L.cI+r,'NC');continue;}
-      poner(d,E,n?{f:simple?'(('+ua.map((_,k)=>AC[k]+r).join('+')+')*'+pa+')/'+(n*10):ua.map((a,k)=>AC[k]+r+'*'+coefs[k]).join('+')}:0);
+      poner(d,E,n?{f:'ROUND('+(simple?'(('+ua.map((_,k)=>AC[k]+r).join('+')+')*'+pa+')/'+(n*10):ua.map((a,k)=>AC[k]+r+'*'+coefs[k]).join('+'))+',0)'}:0);
       if(L.cF)poner(d,L.cF+r,{f:E+'+'+G});
       if(L.cH)poner(d,L.cH+r,p<=g.parciales?asis(g,x.id,p).F:null);
-      const cx=calif(g,x.id,p);poner(d,G,cx.exam==null?null:Math.round(cx.exam*100)/100);
+      const cx=calif(g,x.id,p);poner(d,G,cx.exam==null?null:Math.round(cx.exam));
       const xt=+((g.extra[p]||{})[x.id])||0;
       const base='ROUND('+E+'+'+G+(xt?'+'+(Math.round(xt*100)/10):'')+',0)';
       const crudo=E+'+'+G+(xt?'+'+(Math.round(xt*100)/10):'');
