@@ -6,12 +6,13 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#1d3557">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="logo-alumbra.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Seguimiento">
-<title>Seguimiento de alumnos</title>
+<meta name="apple-mobile-web-app-title" content="Alumbra">
+<title>Alumbra</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -160,7 +161,8 @@ kbd{font:700 11px ui-monospace,monospace;border:1px solid #cbd5e1;border-bottom-
   body.panel #side{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:236px;z-index:41;background:#14243f;color:#dbe4f3;padding:16px 12px;overflow:auto}
   body.nuevo.panel main,body.nuevo.panel header.top,body.nuevo.panel #banner,body.nuevo.panel #subt{margin-left:236px}
   body.nuevo.panel main{padding-bottom:30px;max-width:none}
-  .sd-brand b{display:block;font-size:20px;color:#fff}.sd-brand span{font-size:12.5px;color:#9fb0cc}
+  .sd-brand{display:flex;align-items:center;gap:10px}.sd-logo{width:40px;height:40px;border-radius:10px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  .sd-brand b{display:block;font-size:20px;color:#fff;letter-spacing:.3px}.sd-brand span{font-size:12.5px;color:#9fb0cc}
   .sd-bus{margin:14px 0 10px;text-align:left;border:1px solid #2d4266;background:#1b2f52;color:#c7d3e8;border-radius:10px;padding:9px 10px;font:600 13px inherit;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
   .sd-bus kbd{background:#24395f;color:#c7d3e8;border-color:#3a5380}
   .sd-nav a,.sd-g a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;color:#dbe4f3;text-decoration:none;font-weight:700;font-size:14.5px}
@@ -183,6 +185,8 @@ body.locked main,body.locked header.top,body.locked #mnav{visibility:hidden}
 .gxc{border:1px solid #c7d2fe;background:#f5f7ff;border-radius:14px;padding:14px;margin:4px 0 14px}.gxc summary{cursor:pointer;margin-top:8px}
 .gxl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.gxn{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
 .hrs td{vertical-align:top}.hrs-n{font-size:17px}.hrs-d{font-size:12px;color:#6b7280}.hrs-w{font-size:12px;color:#b45309;font-weight:700}
+.top-logo{width:30px;height:30px;border-radius:8px;flex:none;margin-right:8px;object-fit:cover}.top-logo[hidden]{display:none}
+@media(min-width:900px){body.nuevo .top-logo{display:none}}
 .persw{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:inherit}
 .persw .perold{background:#fde68a;color:#7c4a03;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:4px}
 .sd-per{padding:4px 12px 0}.sd-per .persw{width:100%;text-align:left;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#fff;font-size:13px}
@@ -257,7 +261,8 @@ details.incform>summary{list-style:none}
 <body>
 <header class="top">
   <button id="back" class="iconbtn" aria-label="Regresar" hidden>←</button>
-  <h1 id="ttl">Seguimiento de alumnos</h1>
+  <img src="icono-192.png" alt="Alumbra" class="top-logo" id="toplogo">
+  <h1 id="ttl">Alumbra</h1>
   <span id="sync" class="sync" role="status"></span>
   <button id="cfg" class="iconbtn" aria-label="Conexión y respaldo">⚙</button>
 </header>
@@ -656,8 +661,8 @@ const calHtml=v=>v==null?'—':'<span class="cal'+(v<6?' rep':'')+'">'+v+'</span
 /* ---------- utilidades de interfaz ---------- */
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2800);}
 function titulo(t,back){   // la barra de arriba solo lleva el nombre del docente; la sección va debajo
-  const d=(S.perfil&&S.perfil.docente)||'';$('#ttl').textContent=d||'Seguimiento de alumnos';
-  $('#subt').textContent=back?t:'';$('#back').hidden=!back;document.title=(back?t+' · ':'')+(d||'Seguimiento de alumnos');}
+  const d=(S.perfil&&S.perfil.docente)||'';$('#ttl').textContent=d||'Alumbra';
+  $('#subt').textContent=back?t:'';$('#back').hidden=!back;if($('#toplogo'))$('#toplogo').hidden=!!back;document.title=(back?t+' · ':'')+'Alumbra';}
 $('#back').onclick=()=>{const r=ruta();if(r[0]==='a')location.hash='g/'+r[1]+'/alumnos';else location.hash=uiNuevo()&&(r[0]==='g'||r[0]==='nuevo')?'grupos':'';};
 $('#cfg').onclick=()=>{location.hash='ajustes';};
 const ruta=()=>decodeURIComponent(location.hash.slice(1)).split('/');
@@ -749,7 +754,7 @@ let bloqueado=false,ultAct=Date.now(),ocultoDesde=0;
 function bloquear(){
   const L=lockCfg();if(!L||!L.on||bloqueado)return;bloqueado=true;document.body.classList.add('locked');
   let o=$('#lockov');if(!o){o=document.createElement('div');o.id='lockov';document.body.appendChild(o);}
-  o.innerHTML='<div class="lockc"><div style="font-size:42px">🔒</div><h2 style="margin:6px 0 2px">Seguimiento bloqueado</h2><p class="muted" style="margin:0 0 14px">'+esc((S.perfil&&S.perfil.docente)||'')+'</p>'+
+  o.innerHTML='<div class="lockc"><div style="font-size:42px">🔒</div><h2 style="margin:6px 0 2px">Alumbra bloqueada</h2><p class="muted" style="margin:0 0 14px">'+esc((S.perfil&&S.perfil.docente)||'')+'</p>'+
     '<form id="lk-f"><input class="in" id="lk-p" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Tu PIN" aria-label="PIN" style="text-align:center;font-size:24px;letter-spacing:8px"><p id="lk-e" class="muted" style="color:#b91c1c;min-height:20px;margin:6px 0"></p><button class="btn" style="width:100%">Desbloquear</button></form>'+
     (L.cred?'<button class="btn sec" id="lk-h" style="width:100%;margin-top:8px">👆 Usar huella o rostro</button>':'')+
     '<p style="margin:14px 0 0"><a href="#" id="lk-olv" style="font-size:14px">Olvidé mi PIN</a></p></div>';
@@ -790,7 +795,7 @@ function wireBloqueo(){
   if($('#lk-c'))$('#lk-c').onclick=async()=>{if(!await pidePin())return;const n=prompt('PIN nuevo (4 a 8 números):');if(n==null)return;if(!/^\d{4,8}$/.test(n.trim())){toast('El PIN debe tener de 4 a 8 números');return;}
     L.sal=b64(crypto.getRandomValues(new Uint8Array(12)));L.h=await hashPin(n.trim(),L.sal);lockSet(L);toast('PIN cambiado');};
   if($('#lk-b'))$('#lk-b').onclick=async()=>{try{
-      const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Seguimiento de alumnos'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'docente',displayName:(S.perfil&&S.perfil.docente)||'Docente'},
+      const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Alumbra'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'docente',displayName:(S.perfil&&S.perfil.docente)||'Docente'},
         pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
       L.cred=b64(c.rawId);lockSet(L);toast('Huella o rostro activado');render();
     }catch(e){toast('Este equipo no permitió usar huella o rostro; sigue con tu PIN');}};
@@ -1000,7 +1005,7 @@ function pintaSide(){
   const sd=$('#side');if(!sd||!uiPanel())return;const r=ruta(),k=r[0]||'';
   const orden=[...misGrupos()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})||matNom(a.materia).localeCompare(matNom(b.materia),'es'));
   const it=(h,ico,t,on)=>'<a href="#'+h+'"'+(on?' aria-current="page"':'')+'><span>'+ico+'</span>'+t+'</a>';
-  sd.innerHTML='<div class="sd-brand"><b>Seguimiento</b><span>'+esc((S.perfil&&S.perfil.docente)||'Docente')+'</span></div>'+
+  sd.innerHTML='<div class="sd-brand"><img src="icono-192.png" alt="" class="sd-logo"><div><b>Alumbra</b><span>'+esc((S.perfil&&S.perfil.docente)||'Docente')+'</span></div></div>'+
     '<button type="button" class="sd-bus" id="sd-bus"><span>🔎 Buscar…</span><kbd>Ctrl K</kbd></button>'+
     '<nav class="sd-nav">'+it('','📊','Panel',k==='')+it('grupos','👥','Grupos',k==='grupos'||k==='nuevo')+it('blog','📢','Blogs',k==='blog')+it('reportes','📄','Reportes',k==='reportes')+it('horario','⏰','Horario',k==='horario')+it('ajustes','⚙️','Ajustes',k==='ajustes')+'</nav>'+
     '<div class="sd-per">'+perChip()+'</div><div class="sd-h">Mis grupos</div><nav class="sd-g">'+orden.map(g=>'<a href="#g/'+g.id+'/lista"'+((k==='g'||k==='a')&&r[1]===g.id?' aria-current="page"':'')+'><i style="background:'+matCol(g.materia)+'"></i>'+esc(g.nombre)+' <small>'+esc(matCorto(g.materia))+'</small></a>').join('')+'</nav>';

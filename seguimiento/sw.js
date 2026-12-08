@@ -1,8 +1,8 @@
-/* Seguimiento de alumnos — permite abrir la app sin internet.
+/* Alumbra (seguimiento de alumnos) — permite abrir la app sin internet.
    La página se pide primero a internet (para recibir mejoras) y, si no hay señal, se usa la copia guardada.
    Nunca guarda ni intercepta los datos que se mandan a tu Hoja de Google. */
-const CACHE = 'seguimiento-v2';
-const BASE = ['./', 'index.html', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-maskable-512.png', 'apple-touch-icon.png', 'formato252.xlsx', 'codigo-hoja-google.txt'];
+const CACHE = 'alumbra-v3';
+const BASE = ['./', 'index.html', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-maskable-512.png', 'apple-touch-icon.png', 'logo-alumbra.svg', 'formato252.xlsx', 'codigo-hoja-google.txt'];
 const EXTERNOS = ['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
 
 self.addEventListener('install', e => {
