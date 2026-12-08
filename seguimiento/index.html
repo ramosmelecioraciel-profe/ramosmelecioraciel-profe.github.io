@@ -611,6 +611,7 @@ function notaEf(g,a,aid){   // calificación que cuenta (con penalización si en
   return Math.round(x*100)/100;
 }
 const esTarde=(a,aid)=>!!(a.tarde&&a.tarde[aid]);
+const calR=v=>{if(v==null||isNaN(v))return null;const r=Math.round(v);return r<6?5:Math.min(10,r);};   // calificación redondeada: menos de 6 es 5
 function calFinal(total){const r=Math.round(total);return r<60?5:Math.min(10,Math.round(r/10));}
 function copiarRubros(src,dst,q,dq){   // copia los rubros del parcial q de src al parcial dq de dst. Devuelve '' o el motivo por el que no se pudo
   const S1=rubros(src,q),V=rubros(dst,dq);
@@ -642,7 +643,7 @@ function calif(g,aid,p){
   return {RR,det,ac,notas:ac.map(a=>notaEf(g,a,aid)),pend,n:ac.length,pa:pondA(g,p),pe,pp:pondP(g,p),pz,escala:det.act==null?null:det.act,exam,paec:det.paec==null?null:det.paec,
     hayPaec:!!pz&&pondP(g,p)>0,hayExam:hayEx||(pe===0&&hay),extra,total:hay?total:null,fin:hay?calFinal(total+extra*10):null};
 }
-function final(g,aid){const v=[];for(let p=1;p<=g.parciales;p++){const c=calif(g,aid,p);if(c.fin!=null&&c.hayExam)v.push(c.fin);}return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;}
+function final(g,aid){const v=[];for(let p=1;p<=g.parciales;p++){const c=calif(g,aid,p);if(c.fin!=null&&c.hayExam)v.push(c.fin);}return v.length?calR(v.reduce((a,b)=>a+b,0)/v.length):null;}
 function alertas(g,aid){
   const o=[],a=asis(g,aid);
   if(a.tot>=3&&a.pct<80)o.push('Asistencia '+Math.round(a.pct)+'%');
@@ -941,7 +942,7 @@ function vAvance(g,head){
   // calificación de cada alumno: final si ya hay examen; si no, cómo va con lo entregado (preliminar)
   const nota=(a,p)=>{if(esNC(g,a.id,p))return null;const c=calif(g,a.id,p);if(c.hayExam&&esNum(c.fin))return {v:c.fin,pre:false,c};
     let pos=0,obt=0;c.RR.forEach(r=>{if(r.tipo!=='examen'&&c.det[r.id]!=null){pos+=r.peso;obt+=c.det[r.id];}});
-    return pos>0?{v:Math.round(obt/pos*100)/10,pre:true,c}:null;};
+    return pos>0?{v:calR(obt/pos*10),pre:true,c}:null;};
   const D={};P.forEach(p=>{D[p]=al.map(a=>({a,n:nota(a,p)})).filter(x=>x.n);});
   const pre=p=>D[p].length>0&&D[p].every(x=>x.n.pre);
   const prom=p=>D[p].length?Math.round(D[p].reduce((s,x)=>s+x.n.v,0)/D[p].length*10)/10:null;
@@ -961,11 +962,11 @@ function vAvance(g,head){
   if(Dp.length)h+='<div class="av-ks">'+kpi('Promedio'+(esPre?' (preliminar)':''),pr,'de 10',col(pr))+kpi(esPre?'Van aprobando':'Aprobados',ap+' <small>de '+Dp.length+'</small>',Math.round(ap/Dp.length*100)+'% del grupo','#15803d')+
     kpi(esPre?'Van reprobando':'Reprobados',rep,'necesitan apoyo',rep?'#dc2626':'#15803d')+kpi('Asistencia',asisP!=null?asisP+'%':'—','en el parcial',asisP!=null&&asisP<80?'#dc2626':'#15803d')+'</div>';
   // ---- distribución + promedio por parcial
-  const rangos=[['Menos de 6',0,6,'#dc2626'],['6 a 6.9',6,7,'#f59e0b'],['7 a 7.9',7,8,'#eab308'],['8 a 8.9',8,9,'#65a30d'],['9 a 10',9,10.01,'#15803d']];
+  const rangos=[['5',5,6,'#dc2626'],['6',6,7,'#f59e0b'],['7',7,8,'#eab308'],['8',8,9,'#84cc16'],['9',9,10,'#65a30d'],['10',10,11,'#15803d']];
   const dist=rangos.map(r=>({t:r[0],v:Dp.filter(x=>x.n.v>=r[1]&&x.n.v<r[2]).length,c:r[3]}));
   const porP=P.map(p=>({t:'Parcial '+p+(pre(p)?' *':''),v:prom(p),c:pre(p)?'#93c5fd':'#2563eb',et:prom(p)!=null?String(prom(p)):null}));
   h+='<div class="gcards av-g">'+
-    (Dp.length?'<div class="card"><h3 style="margin-top:0">¿Cómo va el grupo? · Parcial '+pS+'</h3><p class="muted av-n">Cuántos alumnos hay en cada rango'+(esPre?' según lo que han entregado':' de calificación final')+'.</p>'+barrasSVG(dist,{titulo:'Alumnos por rango de calificación',w:460})+'</div>':'')+
+    (Dp.length?'<div class="card"><h3 style="margin-top:0">¿Cómo va el grupo? · Parcial '+pS+'</h3><p class="muted av-n">Cuántos alumnos tienen cada calificación'+(esPre?' según lo que han entregado':'')+' (redondeada; menos de 6 es 5).</p>'+barrasSVG(dist,{titulo:'Alumnos por calificación',w:460})+'</div>':'')+
     '<div class="card"><h3 style="margin-top:0">Promedio del grupo por parcial</h3><p class="muted av-n">'+(P.some(pre)?'* Preliminar: sin examen todavía. ':'')+'Los parciales sin calificaciones dicen “sin datos”.</p>'+barrasSVG(porP,{max:10,titulo:'Promedio por parcial',w:460})+'</div>'+
     '<div class="card"><h3 style="margin-top:0">Asistencia por semana</h3><p class="muted av-n">Porcentaje de asistencias del grupo cada semana. Debajo de la línea roja (80%) hay que poner atención.</p>'+lineaSVG(ptsA,{titulo:'Asistencia por semana',w:460})+'</div></div>';
   // ---- entregas por actividad
@@ -2215,7 +2216,7 @@ function vFicha(g,aid){
   titulo(x.nombre,true);
   const a=asis(g,aid),z=alertas(g,aid),fi=final(g,aid),seg=seguidas(g,aid);
   let h='<div class="muted">'+esc(matNom(g.materia))+' · Grupo '+esc(g.nombre)+(x.baja?' · <b>Dado de baja</b>':'')+'</div><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:6px 0">'+esc(x.nombre)+'</h2><span class="row" style="gap:6px"><a class="btn sm sec" href="#g/'+g.id+'/alumnos">＋ Dar de alta otro alumno</a><button class="btn sm '+(x.baja?'':'sec')+'" id="f-baja">'+(x.baja?'↩ Reactivar alumno':'Dar de baja')+'</button></span></div>'+(z.length?chips(z):'<span class="chip ok">Sin alertas</span>');
-  h+='<div class="stat" style="margin-top:12px"><div><span>Asistencia</span><b>'+(a.pct==null?'—':Math.round(a.pct)+'%')+'</b></div><div><span>Faltas</span><b>'+a.F+'</b></div><div><span>Retardos</span><b>'+a.R+'</b></div><div><span>Justificadas</span><b>'+a.J+'</b></div><div><span>Faltas seguidas</span><b>'+seg+'</b></div><div><span>Promedio</span><b'+(fi!=null&&fi<6?' class="low"':'')+'>'+f1(fi)+'</b></div></div>';
+  h+='<div class="stat" style="margin-top:12px"><div><span>Asistencia</span><b>'+(a.pct==null?'—':Math.round(a.pct)+'%')+'</b></div><div><span>Faltas</span><b>'+a.F+'</b></div><div><span>Retardos</span><b>'+a.R+'</b></div><div><span>Justificadas</span><b>'+a.J+'</b></div><div><span>Faltas seguidas</span><b>'+seg+'</b></div><div><span>Promedio</span><b'+(fi!=null&&fi<6?' class="low"':'')+'>'+fi+'</b></div></div>';
   h+='<h3>Calificaciones</h3>'+(x.alta?'<p class="muted" style="margin-top:-6px">Se dio de alta el '+fcorta(x.alta)+'. Las actividades anteriores a esa fecha no le cuentan como pendientes.</p>':'')+'<div class="tw"><table><thead><tr><th>Parcial</th><th>Rubros</th><th class="num">Total</th><th class="num">Extra</th><th class="num">Cal.</th><th class="num">Faltas</th><th>Pendientes</th><th></th></tr></thead><tbody>';
   for(let p=1;p<=g.parciales;p++){const c=calif(g,aid,p);
     if(c.nc){h+='<tr><td>Parcial '+p+'</td><td colspan="6"><span class="chip">NC</span> <span class="muted">No cursó este parcial: no cuenta en su promedio ni en los reportes.</span></td><td><button class="btn sm sec" data-nc="'+p+'">Quitar NC</button></td></tr>';continue;}
