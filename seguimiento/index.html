@@ -187,6 +187,7 @@ body.locked main,body.locked header.top,body.locked #mnav{visibility:hidden}
 .hrs td{vertical-align:top}.hrs-n{font-size:17px}.hrs-d{font-size:12px;color:#6b7280}.hrs-w{font-size:12px;color:#b45309;font-weight:700}
 .top-logo{width:30px;height:30px;border-radius:8px;flex:none;margin-right:8px;object-fit:cover}.top-logo[hidden]{display:none}
 @media(min-width:900px){body.nuevo .top-logo{display:none}}
+.ins-ap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff8e1;border:1px solid #fde68a;border-radius:12px;padding:12px 14px;margin:8px 0 12px}
 .persw{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:inherit}
 .persw .perold{background:#fde68a;color:#7c4a03;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:4px}
 .sd-per{padding:4px 12px 0}.sd-per .persw{width:100%;text-align:left;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#fff;font-size:13px}
@@ -1594,7 +1595,8 @@ function vInsignias(g,head){
     if(!datos)return;const p=+$('#i-p').value,al=activos(g),A=emparejar(),sinId=datos.filter(e=>!e.aid);
     const opciones=sel=>'<option value="">— Ignorar —</option>'+al.map(a=>'<option value="'+a.id+'"'+(a.id===sel?' selected':'')+'>'+esc(a.nombre)+'</option>').join('');
     let t='<p class="muted">'+datos.length+' registro'+(datos.length===1?'':'s')+' en el blog · '+al.filter(a=>A[a.id].n).length+' de '+al.length+' alumnos con insignias.</p>';
-    const con=al.filter(a=>A[a.id].n),sin=al.filter(a=>!A[a.id].n);
+    const con=al.filter(a=>A[a.id].n),sin=al.filter(a=>!A[a.id].n),nAp=al.filter(a=>extraDeIns(A[a.id].pts)).length;
+    t+='<div class="ins-ap"><div><b>'+(nAp?nAp+' alumno'+(nAp===1?'':'s')+' con extra para el parcial '+p:'Todavía nadie llega a 10 puntos de insignias')+'</b><br><span class="muted" style="font-size:13px">'+(nAp?'Revisa la lista y toca Aplicar. Se cambia solo el “Extra” de esos alumnos.':'El extra empieza a partir de 10 puntos (+0.2). Cuando alguien llegue, aquí se activa el botón.')+'</span></div><button class="btn" id="i-ok2"'+(nAp?'':' disabled')+'>⭐ Aplicar extra</button></div>';
     const tabla=lista=>'<div class="tw"><table><thead><tr><th>Alumno</th><th class="num">Insig.</th><th class="num">Pts</th><th class="num">Extra</th><th class="num">Ahora</th></tr></thead><tbody>'+
       lista.map(a=>{const x=A[a.id],ex=extraDeIns(x.pts),ac=+((g.extra[p]||{})[a.id])||0;return '<tr><td class="nm">'+esc(a.nombre)+(x.regs.length?'<div class="muted" style="font-weight:400">En el blog: '+x.regs.map(e=>esc(e.nombre)+(e.grupo?' ('+esc(e.grupo)+')':'')).join(', ')+'</div>':'')+'</td><td class="num">'+(x.n||'—')+'</td><td class="num">'+(x.pts||'—')+'</td><td class="num"><b>'+(ex?'+'+ex:'—')+'</b></td><td class="num'+(ex!==ac&&ex?' low':'')+'">'+(ac?'+'+ac:'—')+'</td></tr>';}).join('')+'</tbody></table></div>';
     t+=con.length?tabla(con):'<p class="muted">Ningún alumno de la lista tiene insignias todavía.</p>';
@@ -1607,6 +1609,7 @@ function vInsignias(g,head){
     t+='<p style="margin-top:14px"><button class="btn xl" id="i-ok"'+(n?'':' disabled')+'>Aplicar extra a '+n+' alumno'+(n===1?'':'s')+' en el parcial '+p+'</button></p><p class="muted">Solo se cambia el "Extra" de los alumnos con 10 o más puntos; a los demás no se les toca.</p>';
     res.innerHTML=t;
     res.querySelectorAll('[data-k]').forEach(s=>s.onchange=()=>{g.insMap=g.insMap||{};g.insMap[s.dataset.k]=s.value;cambio();pinta();});
+    if($('#i-ok2'))$('#i-ok2').onclick=()=>$('#i-ok').click();
     if($('#i-ok'))$('#i-ok').onclick=()=>{g.extra[p]=g.extra[p]||{};let c=0;al.forEach(a=>{const ex=extraDeIns(A[a.id].pts);if(ex){g.extra[p][a.id]=ex;c++;}});cambio();toast('Extra aplicado a '+c+' alumnos en el parcial '+p);pinta();};
   }
   cargar();
