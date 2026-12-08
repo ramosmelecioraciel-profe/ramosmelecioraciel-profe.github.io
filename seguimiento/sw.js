@@ -27,7 +27,7 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match('index.html')));
     return;
   }
-  if (propio && /formato252\.xlsx$|codigo-hoja-google\.txt$/.test(u.pathname)) {
+  if (propio && /formato252\.xlsx$|codigo-hoja-google\.txt$|manifest\.webmanifest$/.test(u.pathname)) {
     e.respondWith(fetch(r).then(res => { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); return res; }).catch(() => caches.match(r)));
     return;
   }
