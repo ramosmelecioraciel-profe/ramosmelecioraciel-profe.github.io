@@ -440,9 +440,10 @@ table.cal td .dots i{width:8px;height:8px;border-radius:50%}
   <form class="gate-card" id="who-form" novalidate>
     <p class="lbl">Antes de entrar</p>
     <h2>¿Quién eres?</h2>
-    <p>Escribe tu nombre y tu grupo. Solo lo pedimos una vez en este celular o computadora.</p>
+    <p>Escribe tu nombre, tu grupo y el código de esta asignatura. Solo lo pedimos una vez en este celular o computadora.</p>
     <label for="who-nombre">Nombre completo<input id="who-nombre" type="text" autocomplete="name" maxlength="80" required></label>
     <label for="who-grupo">Grupo<input id="who-grupo" type="text" placeholder="ej. 2° 1" maxlength="20" required></label>
+    <label for="who-codigo">Código de la asignatura<input id="who-codigo" type="text" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="te lo da tu profesor" required></label>
     <p class="gate-note">El profesor registra qué días entras al blog y qué videos o archivos abres, para dar seguimiento a tu estudio. No se guarda nada más.</p>
     <button class="btn" type="submit">Entrar</button>
     <p class="reg-msg err" id="who-msg" aria-live="polite"></p>
@@ -782,7 +783,7 @@ table.cal td .dots i{width:8px;height:8px;border-radius:50%}
     new Promise((_,no)=>setTimeout(()=>no('tiempo'),6000))]).catch(()=>null));
   window.cargarAvance=()=>blogPub().then(d=>d&&d.ok&&d.avance?d.avance:fetch('avance.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({})));
   window.cargarEvals=()=>blogPub().then(d=>d&&d.ok&&Array.isArray(d.evals)?d.evals:fetch('evaluaciones.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]));
-  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', KEY='alumno_pm252';
+  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', KEY='alumno_pm2_252';
   const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const yo=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){return null;}};
   const leidos=()=>{try{return JSON.parse(localStorage.getItem('avisos_ok_'+ASIG)||'[]');}catch(e){return [];}};
@@ -890,7 +891,7 @@ table.cal td .dots i{width:8px;height:8px;border-radius:50%}
 
 <script>
 (function(){
-  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', ASIG='PM2', KEY='alumno_pm252';
+  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', ASIG='PM2', KEY='alumno_pm2_252';
   const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
   const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
   const gate=document.getElementById('who-gate'), form=document.getElementById('who-form'), msg=document.getElementById('who-msg');
@@ -917,6 +918,8 @@ table.cal td .dots i{width:8px;height:8px;border-radius:50%}
     const n=document.getElementById('who-nombre').value.trim().replace(/\s+/g,' '), g=document.getElementById('who-grupo').value.trim();
     if(n.split(' ').length<2){ msg.textContent='Escribe tu nombre y al menos un apellido.'; return; }
     if(!g){ msg.textContent='Escribe tu grupo.'; return; }
+    const cd=(document.getElementById('who-codigo').value||'').toUpperCase().replace(/\s+/g,'');let hh=5381;for(const ch of cd)hh=(Math.imul(hh,33)^ch.charCodeAt(0))>>>0;
+    if(hh.toString(16)!=='af6df0d9'){ msg.textContent=cd?'Ese código no es de esta asignatura. Pídelo a tu profesor.':'Escribe el código de la asignatura.'; return; }
     msg.textContent=''; yo={nombre:n,grupo:g}; set(KEY,yo); mostrar();
   });
   document.getElementById('whoami-x').addEventListener('click',()=>{ try{localStorage.removeItem(KEY);sessionStorage.removeItem('entrada_'+ASIG);}catch(e){} yo=null; form.reset(); mostrar(); });
@@ -940,7 +943,7 @@ table.cal td .dots i{width:8px;height:8px;border-radius:50%}
 
 <script>
 (function(){
-  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', ASIG='PM2', KEY='alumno_pm252';
+  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', ASIG='PM2', KEY='alumno_pm2_252';
   const Q=[{"id": "pf1", "pf": 1, "t": "Lenguaje algebraico", "n": "PF1", "q": [{"p": "“El triple de un número, disminuido en 4” se escribe…", "o": ["3(x − 4)", "3x − 4", "x³ − 4", "4 − 3x"], "c": 1, "e": "Primero el triple (3x) y luego se le restan 4: 3x − 4. 3(x − 4) sería “el triple de un número disminuido en 4” entendido como (x − 4) por 3."}, {"p": "¿Cómo se llama el resultado de una división?", "o": ["Producto", "Diferencia", "Cociente", "Residuo"], "c": 2, "e": "El resultado de una división es el cociente. El producto es de la multiplicación y la diferencia de la resta."}, {"p": "Al dividir 29 entre 6, el residuo es…", "o": ["4", "5", "3", "6"], "c": 1, "e": "29 = 6 × 4 + 5: el cociente es 4 y sobran 5."}, {"p": "En la ecuación 5x + 3 = 18, la x es…", "o": ["Un coeficiente", "Una incógnita", "Un exponente", "Un término independiente"], "c": 1, "e": "Es la incógnita: el valor desconocido que buscamos (aquí x = 3)."}, {"p": "Si x = 4, ¿cuánto vale 2x² − 3?", "o": ["61", "13", "29", "5"], "c": 2, "e": "2(4)² − 3 = 2(16) − 3 = 32 − 3 = 29. Primero la potencia, luego la multiplicación."}]}, {"id": "pf2", "pf": 2, "t": "Expresiones algebraicas", "n": "PF2", "q": [{"p": "4x² − 3x + 7 es un…", "o": ["Monomio", "Binomio", "Trinomio", "Polinomio de 4 términos"], "c": 2, "e": "Tiene tres términos (4x², −3x y 7): es un trinomio."}, {"p": "En −8x⁵, el coeficiente es…", "o": ["8", "−8", "5", "x"], "c": 1, "e": "El coeficiente es el número que multiplica a la letra, con su signo: −8. El 5 es el exponente."}, {"p": "El grado del monomio 3x²y⁴ es…", "o": ["2", "4", "6", "8"], "c": 2, "e": "El grado de un monomio es la suma de los exponentes de sus letras: 2 + 4 = 6."}, {"p": "¿Cuál de estas expresiones es un binomio?", "o": ["7xy", "a² − 9", "x² + 2x + 1", "5"], "c": 1, "e": "a² − 9 tiene dos términos. 7xy y 5 son monomios; x² + 2x + 1 es trinomio."}, {"p": "El perímetro de un rectángulo de base x y altura 3 es…", "o": ["2x + 6", "3x", "x + 3", "x² + 3"], "c": 0, "e": "Perímetro = x + 3 + x + 3 = 2x + 6. 3x sería el área."}]}, {"id": "pf3", "pf": 3, "t": "Monomios y binomios", "n": "PF3", "q": [{"p": "7x² − 3x² =", "o": ["4", "4x²", "10x²", "4x⁴"], "c": 1, "e": "Son términos semejantes: se restan los coeficientes (7 − 3 = 4) y la parte literal x² se queda igual."}, {"p": "(2x³)(5x²) =", "o": ["10x⁵", "7x⁵", "10x⁶", "7x⁶"], "c": 0, "e": "Se multiplican los coeficientes (2 × 5 = 10) y se suman los exponentes (3 + 2 = 5)."}, {"p": "18x⁶ ÷ 3x² =", "o": ["6x³", "15x⁴", "6x⁴", "6x⁸"], "c": 2, "e": "Se dividen los coeficientes (18 ÷ 3 = 6) y se restan los exponentes (6 − 2 = 4)."}, {"p": "3x(2x − 5) =", "o": ["6x − 15", "6x² − 5", "5x² − 15x", "6x² − 15x"], "c": 3, "e": "3x · 2x = 6x² y 3x · (−5) = −15x. El monomio multiplica a cada término."}, {"p": "Al factorizar 4x² + 6x queda…", "o": ["2x(2x + 3)", "2(2x² + 3x)", "x(4x + 6)", "4x(x + 6)"], "c": 0, "e": "El factor común más grande es 2x: 4x² ÷ 2x = 2x y 6x ÷ 2x = 3."}]}, {"id": "pf4", "pf": 4, "t": "Trinomios y polinomios", "n": "PF4", "q": [{"p": "(x + 3)(x + 5) =", "o": ["x² + 15", "x² + 8x + 15", "x² + 8x + 8", "2x + 15"], "c": 1, "e": "x·x = x², 5x + 3x = 8x y 3 × 5 = 15."}, {"p": "(x + 4)² =", "o": ["x² + 16", "x² + 4x + 16", "x² + 8x + 16", "x² + 8x + 8"], "c": 2, "e": "Binomio al cuadrado: x² + 2(4)(x) + 4² = x² + 8x + 16. ¡No olvides el término de en medio!"}, {"p": "(x + 6)(x − 6) =", "o": ["x² − 36", "x² + 36", "x² − 12x − 36", "x² − 6"], "c": 0, "e": "Binomios conjugados: el cuadrado del primero menos el cuadrado del segundo."}, {"p": "x² − 10x + 25 factorizado es…", "o": ["(x + 5)²", "(x − 5)(x + 5)", "(x − 25)²", "(x − 5)²"], "c": 3, "e": "Es un trinomio cuadrado perfecto: √x² = x, √25 = 5 y el término de en medio es −2(5)x."}, {"p": "(2x² + 3x − 1) + (x² − 5x + 4) =", "o": ["3x² − 2x + 3", "3x² + 8x + 3", "3x² − 2x − 5", "x² − 2x + 3"], "c": 0, "e": "Se juntan los semejantes: 2x² + x² = 3x², 3x − 5x = −2x y −1 + 4 = 3."}]}, {"id": "pf5", "pf": 5, "t": "Álgebra en la vida diaria", "n": "PF5", "q": [{"p": "Ganas $3 000 al mes y gastas $1 800 en comida y $700 en transporte. ¿Cuánto ahorras?", "o": ["$500", "$1 200", "$2 500", "$1 100"], "c": 0, "e": "Ahorro = ingreso − gastos = 3 000 − 1 800 − 700 = 500."}, {"p": "Una receta para 4 personas usa 300 g de arroz. ¿Cuánto se necesita para 6 personas?", "o": ["400 g", "450 g", "500 g", "600 g"], "c": 1, "e": "Para 1 persona: 300 ÷ 4 = 75 g. Para 6: 75 × 6 = 450 g."}, {"p": "Una mochila de $600 tiene 20% de descuento. ¿Cuánto pagas?", "o": ["$120", "$580", "$480", "$720"], "c": 2, "e": "600 × 0.80 = 480. El 20% (120) es lo que te ahorras."}, {"p": "Si x es el precio original y hay 30% de descuento, el precio final es…", "o": ["x − 30", "0.3x", "1.3x", "0.7x"], "c": 3, "e": "x − 0.3x = 0.7x: pagas el 70% del precio."}, {"p": "Pagaste $360 por un pantalón con 25% de descuento. ¿Cuál era su precio original?", "o": ["$450", "$480", "$385", "$270"], "c": 1, "e": "0.75x = 360, así que x = 360 ÷ 0.75 = 480."}]}, {"id": "pf6", "pf": 6, "t": "Igualdad y ecuación", "n": "PF6", "q": [{"p": "“Si a = b, entonces b = a” es la propiedad…", "o": ["Reflexiva", "Simétrica", "Transitiva", "Uniformidad"], "c": 1, "e": "Simétrica: la igualdad se puede leer en los dos sentidos."}, {"p": "“Si x = 7, entonces x + 2 = 7 + 2” es la propiedad…", "o": ["Uniformidad", "Reflexiva", "Simétrica", "Transitiva"], "c": 0, "e": "Uniformidad: si haces la misma operación en los dos lados, la igualdad se mantiene."}, {"p": "¿Cuál es una identidad (se cumple para cualquier valor de x)?", "o": ["2x + 1 = 7", "x² = 9", "3(x + 2) = 3x + 6", "x + 5 = 2x"], "c": 2, "e": "3(x + 2) = 3x + 6 es verdadera para todo x. Las demás solo se cumplen para algunos valores: son ecuaciones."}, {"p": "Si x + 9 = 15, entonces x =", "o": ["24", "6", "−6", "9"], "c": 1, "e": "Restando 9 en los dos lados: x = 15 − 9 = 6."}, {"p": "Si 4x − 3 = 17, entonces x =", "o": ["3.5", "20", "4", "5"], "c": 3, "e": "Suma 3: 4x = 20. Divide entre 4: x = 5. Comprueba: 4(5) − 3 = 17."}]}];
   const box=document.getElementById('quiz'), chips=[...document.querySelectorAll('.qchip')];
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1246,7 +1249,7 @@ window.ALG=(function(){
 </script>
 <script>
 (function(){
-  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', ASIG='PM2', KEY='alumno_pm252';
+  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', ASIG='PM2', KEY='alumno_pm2_252';
   const A=window.ALG;
   // ---------- utilidades ----------
   const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
@@ -1502,7 +1505,7 @@ window.ALG=(function(){
 </script>
 <script>
 (function(){
-  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', ASIG='PM2', KEY='alumno_pm252';
+  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', ASIG='PM2', KEY='alumno_pm2_252';
   const A=window.ALG;
   const $=s=>document.querySelector(s), area=$('#sim-area'), sel=$('#sim-temas');
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1657,7 +1660,7 @@ window.ALG=(function(){
 </script>
 <script>
 (function(){
-  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', ASIG='PM2', KEY='alumno_pm252', PK='progreso_pm2';
+  const URL='https://script.google.com/macros/s/AKfycbwHqdoeheOWDYq9cho9NqCHgZV3_IqR1XM55QhPgdY1jZ782HI7Cm27zMWuopqCCfnC5w/exec', ASIG='PM2', KEY='alumno_pm2_252', PK='progreso_pm2';
   const PF={pf1:'Lenguaje algebraico',pf2:'Expresiones algebraicas',pf3:'Monomios y binomios',pf4:'Trinomios y polinomios',pf5:'Álgebra en la vida diaria',pf6:'Igualdad y ecuación'};
   const NIV=[['bronce','Bronce',1,'Usa el simulador del tema o ve al menos el 80% de su video'],['plata','Plata',2,'Saca 8/10 o más en una ronda de Práctica'],['oro','Oro',3,'Saca 5/5 en la autoevaluación o 10/10 en una ronda de Práctica']];
   const ESP=[['constante','Constante',2,'Entra al blog 5 días distintos'],['cientifico','Científico',2,'Usa los 6 simuladores'],['maratonista','Maratonista',2,'Completa 5 rondas de Práctica'],['semestre','Semestre completo',2,'Gana el oro en los 6 propósitos']];
