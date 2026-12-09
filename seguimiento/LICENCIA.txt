@@ -1,0 +1,9 @@
+Alumbra — aplicación de seguimiento de alumnos
+© 2026 Raciel Ramos Melecio. Todos los derechos reservados.
+
+Este programa (código, diseño, textos, logotipo y formatos) es obra de Raciel Ramos Melecio.
+Se permite únicamente su uso por el autor y por las personas a quienes él lo autorice por escrito.
+Queda prohibido copiarlo, modificarlo, publicarlo, distribuirlo, venderlo o crear obras derivadas
+sin autorización escrita del autor.
+
+Contacto: a través de la Preparatoria Oficial Núm. 252.
