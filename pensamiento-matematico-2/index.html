@@ -1665,9 +1665,20 @@ window.ALG=(function(){
   const NIV=[['bronce','Bronce',1,'Usa el simulador del tema o ve al menos el 80% de su video'],['plata','Plata',2,'Saca 8/10 o más en una ronda de Práctica'],['oro','Oro',3,'Saca 5/5 en la autoevaluación o 10/10 en una ronda de Práctica']];
   const ESP=[['constante','Constante',2,'Entra al blog 5 días distintos'],['cientifico','Científico',2,'Usa los 6 simuladores'],['maratonista','Maratonista',2,'Completa 5 rondas de Práctica'],['semestre','Semestre completo',2,'Gana el oro en los 6 propósitos']];
   const MAX=6*6+ESP.reduce((s,e)=>s+e[2],0);
-  const yo=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){return null;}};
+  const leer=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
+  // quién es: su registro de este blog; si no hay (cambio del 9 de dic.), el registro anterior o el dueño del avance guardado en este equipo
+  const yo=()=>{const a=leer(KEY)||leer('alumno_pm252');if(a&&a.nombre)return a;const p=leer(PK);if(p&&p.quien){const [n,g]=String(p.quien).split('|');if(n)return {nombre:n,grupo:g||''};}return null;};
+  const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+  const mismo=(q,a)=>norm(String(q||'').split('|')[0])===norm(a.nombre);   // mismo nombre aunque cambien acentos, espacios o cómo escribió el grupo
   const blank=()=>({video:{},prac:{},auto:{},dias:[],sims:[],rondas:0,ins:{}});
-  function load(){ let p=null; try{p=JSON.parse(localStorage.getItem(PK)||'null');}catch(e){} const a=yo(); if(!p||!a||p.quien!==a.nombre+'|'+a.grupo){ p=blank(); if(a) p.quien=a.nombre+'|'+a.grupo; } return Object.assign(blank(),p); }
+  function load(){ let p=leer(PK); const a=yo();
+    if(p&&a&&!mismo(p.quien,a)){   // otra persona en este equipo: su avance se guarda aparte, nunca se borra
+      const t=leer(PK+'_otros')||{}; if(p.quien) t[norm(String(p.quien).split('|')[0])]=p;
+      const k=norm(a.nombre); p=t[k]||null; delete t[k]; try{localStorage.setItem(PK+'_otros',JSON.stringify(t));}catch(e){}
+      if(p) try{localStorage.setItem(PK,JSON.stringify(Object.assign(p,{quien:a.nombre+'|'+a.grupo})));}catch(e){}
+    }
+    if(!p||!a){ p=blank(); if(a) p.quien=a.nombre+'|'+a.grupo; }
+    return Object.assign(blank(),p); }
   function save(p){ try{localStorage.setItem(PK,JSON.stringify(p));}catch(e){} }
   let P=load();
   const pfDe=t=>{const m=String(t).match(/PF\s?(\d)/i);return m?'pf'+m[1]:null;};
